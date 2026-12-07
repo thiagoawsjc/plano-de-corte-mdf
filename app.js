@@ -7,10 +7,11 @@ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp
 
 function seed(){
   var a=uid(),b=uid(),c=uid();
-  return {stock:[
-    {id:a,name:'MDF Branco 15 mm',w:2750,h:1850,qty:3,grain:false,scrap:false},
-    {id:b,name:'MDF Amadeirado 15 mm',w:2750,h:1850,qty:2,grain:true,scrap:false},
-    {id:c,name:'MDF Cru 6 mm (fundo)',w:2750,h:1850,qty:1,grain:false,scrap:false}],
+  return {materials:[{id:a,name:'MDF Branco 15 mm',grain:false},{id:b,name:'MDF Amadeirado 15 mm',grain:true},{id:c,name:'MDF Cru 6 mm (fundo)',grain:false}],
+  stock:[
+    {id:uid(),mat:a,w:2750,h:1850,qty:3,scrap:false},
+    {id:uid(),mat:b,w:2750,h:1850,qty:2,scrap:false},
+    {id:uid(),mat:c,w:2750,h:1850,qty:1,scrap:false}],
   parts:[
     {id:uid(),name:'Lateral',mat:a,w:850,h:550,qty:2,color:COLORS[0]},
     {id:uid(),name:'Base',mat:a,w:1170,h:550,qty:1,color:COLORS[1]},
@@ -27,6 +28,24 @@ if(!S.proj)S.proj={id:null,name:''};
 if(!S.cfg.v2){S.cfg.prio='maior';S.cfg.v2=1}
 if(!S.cfg.sobra)S.cfg.sobra='auto';
 if(!S.cfg.v3){S.cfg.scrap=true;S.cfg.v3=1}
+migrateMat(S);
+/* Cadastro em dois níveis: materiais (nome, veio) e, em cada material, as medidas de chapa e retalhos em estoque.
+   Converte o formato antigo (uma lista de chapas com nome) agrupando pelo nome. Peças passam a apontar para o material. */
+function migrateMat(D){
+  if(D.materials)return D;
+  var mats=[],byKey={},s2m={},old=D.stock||[];
+  function nk(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(retalho|retalhos|sobra|sobras|de|do|da)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()}
+  function mk(st){var m={id:'m'+uid(),name:st.name||'Material',grain:!!st.grain};mats.push(m);byKey[nk(st.name)]=m;return m}
+  old.forEach(function(st){if(st.scrap)return;var m=byKey[nk(st.name)]||mk(st);if(st.grain)m.grain=true;s2m[st.id]=m.id});
+  old.forEach(function(st){if(!st.scrap)return;var mid=st.of&&s2m[st.of];
+    if(!mid){var a=nk(st.name);var hit=mats.find(function(m){var b=nk(m.name);return a&&b&&(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0)});mid=hit?hit.id:mk(st).id}
+    s2m[st.id]=mid});
+  D.materials=mats;
+  D.stock=old.map(function(st){return {id:st.id,mat:s2m[st.id],w:st.w,h:st.h,qty:st.qty,scrap:!!st.scrap}});
+  (D.parts||[]).forEach(function(p){if(s2m[p.mat])p.mat=s2m[p.mat]});
+  return D;
+}
+function matById(id){return (S.materials||[]).find(function(m){return m.id===id})}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 var lastMeta={},plan=null,dirty=true,sel=null,hist=[],V={},alts={},act='H';
@@ -47,20 +66,37 @@ document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){
 
 /* ---------- estoque ---------- */
 function renderStock(){
-  $('#stockList').innerHTML=S.stock.map(function(s){return '<div class="card"><div class="rowc" data-id="'+s.id+'">'+
-    '<label class="nm">Material<input type="text" data-k="name" value="'+esc(s.name)+'"></label>'+
-    '<label class="nu">Comprimento<input type="number" data-k="w" min="1" value="'+s.w+'"></label>'+
-    '<label class="nu">Largura<input type="number" data-k="h" min="1" value="'+s.h+'"></label>'+
-    '<label class="nu">Qtd.<input type="number" data-k="qty" min="0" value="'+s.qty+'"></label>'+
-    '<label class="ck"><input type="checkbox" data-k="grain"'+(s.grain?' checked':'')+'>Tem veio</label>'+
-    '<label class="ck"><input type="checkbox" data-k="scrap"'+(s.scrap?' checked':'')+'>Retalho</label>'+
-    (s.scrap?'<label class="mt">Retalho de<select data-k="of"><option value="">Automático (pelo nome)</option>'+S.stock.filter(function(q){return !q.scrap}).map(function(q){return '<option value="'+q.id+'"'+(s.of===q.id?' selected':'')+'>'+esc(q.name)+'</option>'}).join('')+'</select></label>':'')+
-    '<button class="btn del" data-del="1">Remover</button></div></div>'}).join('')||'<div class="note">Nenhuma chapa. Adicione uma para começar.</div>';
+  $('#stockList').innerHTML=S.materials.map(function(m){
+    var rows=S.stock.filter(function(q){return q.mat===m.id}).map(function(q){
+      return '<tr data-sid="'+q.id+'"><td><input type="number" inputmode="numeric" data-k="w" min="1" value="'+q.w+'" aria-label="Comprimento"></td>'+
+      '<td><input type="number" inputmode="numeric" data-k="h" min="1" value="'+q.h+'" aria-label="Largura"></td>'+
+      '<td><input type="number" inputmode="numeric" data-k="qty" min="0" value="'+q.qty+'" aria-label="Quantidade"></td>'+
+      '<td style="text-align:center"><input type="checkbox" data-k="scrap"'+(q.scrap?' checked':'')+' aria-label="Retalho"></td>'+
+      '<td class="c9"><button class="btn del" data-dels="1" aria-label="Remover medida" title="Remover">✕</button></td></tr>'}).join('');
+    return '<div class="card" data-mid="'+m.id+'"><div class="rowc">'+
+      '<label class="nm">Material<input type="text" data-mk="name" value="'+esc(m.name)+'"></label>'+
+      '<label class="ck"><input type="checkbox" data-mk="grain"'+(m.grain?' checked':'')+'>Tem veio</label>'+
+      '<button class="btn del" data-delm="1">Remover material</button></div>'+
+      '<p class="sub" style="margin:10px 0 6px">Medidas em estoque deste material (chapas inteiras e retalhos)</p>'+
+      (rows?'<div class="tw"><table class="pt"><thead><tr><th>Comprimento</th><th>Largura</th><th>Qtd.</th><th>Retalho</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="note">Nenhuma medida. Adicione as chapas deste material.</div>')+
+      '<button class="btn sec sm" data-adds="1" style="margin-top:8px">+ Adicionar medida</button></div>'}).join('')||'<div class="note">Nenhum material. Adicione um para começar.</div>';
 }
-$('#stockList').addEventListener('input',function(e){editRow(e,S.stock,false)});
-$('#stockList').addEventListener('change',function(e){editRow(e,S.stock,false);var k=e.target.dataset.k;if(k==='name')renderParts();if(k==='scrap'||k==='name')renderStock()});
-$('#stockList').addEventListener('click',function(e){if(e.target.dataset.del){var id=e.target.closest('.rowc').dataset.id;S.stock=S.stock.filter(function(s){return s.id!==id});changed();renderStock();renderParts()}});
-$('#addStock').onclick=function(){S.stock.push({id:uid(),name:'Nova chapa',w:2750,h:1850,qty:1,grain:false,scrap:false});changed();renderStock();renderParts()};
+function stockEv(e){
+  var t=e.target,card=t.closest('[data-mid]');if(!card)return;var m=matById(card.dataset.mid);if(!m)return;
+  if(t.dataset.mk){m[t.dataset.mk]=t.type==='checkbox'?t.checked:t.value;changed();if(e.type==='change'&&t.dataset.mk==='name')renderParts();return}
+  var row=t.closest('[data-sid]'),k=t.dataset.k;if(!row||!k)return;
+  var q=S.stock.find(function(x){return x.id===row.dataset.sid});if(!q)return;
+  q[k]=t.type==='checkbox'?t.checked:Math.max(0,parseFloat(t.value)||0);changed();
+}
+$('#stockList').addEventListener('input',stockEv);
+$('#stockList').addEventListener('change',stockEv);
+$('#stockList').addEventListener('click',function(e){
+  var t=e.target,card=t.closest('[data-mid]');if(!card)return;var mid=card.dataset.mid;
+  if(t.dataset.adds){var last=S.stock.filter(function(q){return q.mat===mid}).pop();S.stock.push({id:uid(),mat:mid,w:last?last.w:2750,h:last?last.h:1850,qty:1,scrap:false});changed();renderStock()}
+  else if(t.dataset.dels){var sid=t.closest('[data-sid]').dataset.sid;S.stock=S.stock.filter(function(q){return q.id!==sid});changed();renderStock()}
+  else if(t.dataset.delm){arm(t,'Confirmar: remover material',function(){S.materials=S.materials.filter(function(m){return m.id!==mid});S.stock=S.stock.filter(function(q){return q.mat!==mid});changed();renderStock();renderParts()})}
+});
+$('#addStock').onclick=function(){var id=uid();S.materials.push({id:id,name:'Novo material',grain:false});S.stock.push({id:uid(),mat:id,w:2750,h:1850,qty:1,scrap:false});changed();renderStock();renderParts()};
 function editRow(e,list){
   var k=e.target.dataset.k;if(!k)return;var id=e.target.closest('[data-id]').dataset.id;
   var o=list.find(function(x){return x.id===id});if(!o)return;
@@ -75,7 +111,7 @@ function changed(){dirty=true;save();savePlan()}
 function renderParts(){
   renderQMat();
   var rows=S.parts.map(function(p,i){
-    var opts=S.stock.map(function(s){return '<option value="'+s.id+'"'+(s.id===p.mat?' selected':'')+'>'+esc(s.name)+'</option>'}).join('');
+    var opts=S.materials.map(function(s){return '<option value="'+s.id+'"'+(s.id===p.mat?' selected':'')+'>'+esc(s.name)+'</option>'}).join('');
     return '<tr data-id="'+p.id+'"><td class="c0">'+(i+1)+'</td>'+
     '<td class="c1"><input type="color" data-k="color" value="'+p.color+'" aria-label="Cor"></td>'+
     '<td><input type="text" data-k="name" value="'+esc(p.name)+'" aria-label="Nome da peça"></td>'+
@@ -88,8 +124,8 @@ function renderParts(){
 }
 function renderQMat(){
   var q=$('#qMat'),cur=q.value;
-  q.innerHTML=S.stock.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join('');
-  if(cur&&S.stock.some(function(s){return s.id===cur}))q.value=cur;
+  q.innerHTML=S.materials.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join('');
+  if(cur&&S.materials.some(function(s){return s.id===cur}))q.value=cur;
 }
 function parseLine(t){
   t=t.replace(/[,;]+\s*$/,'').trim();if(!t)return null;
@@ -118,10 +154,10 @@ function parseLine(t){
 }
 function addQuick(){
   var el=$('#qIn'),lines=el.value.split(/\n+/),added=[],bad=[];
-  if(!S.stock.length){toast('Cadastre uma chapa antes, na aba Estoque');return}
+  if(!S.materials.length){toast('Cadastre um material antes, na aba Estoque');return}
   lines.forEach(function(l){if(!l.trim())return;var p=parseLine(l);if(p)added.push(p);else bad.push(l.trim())});
   added.forEach(function(p){
-    S.parts.push({id:uid(),name:p.name||('Peça '+(S.parts.length+1)),mat:$('#qMat').value||S.stock[0].id,w:p.w,h:p.h,qty:p.qty,color:COLORS[S.parts.length%COLORS.length]});
+    S.parts.push({id:uid(),name:p.name||('Peça '+(S.parts.length+1)),mat:$('#qMat').value||S.materials[0].id,w:p.w,h:p.h,qty:p.qty,color:COLORS[S.parts.length%COLORS.length]});
   });
   if(added.length){changed();renderParts();toast(added.length===1?'Adicionada: '+(added[0].name||'Peça')+' '+added[0].w+'×'+added[0].h+' ×'+added[0].qty:added.length+' peças adicionadas')}
   el.value=bad.join('\n');el.style.height='auto';
@@ -132,13 +168,13 @@ function addQuick(){
 var QF=['#qName','#qH','#qW','#qQ'];
 function numv(s){return parseFloat(String(s).replace(',','.'))}
 function addStep(){
-  if(!S.stock.length){toast('Cadastre uma chapa antes, na aba Estoque');return}
+  if(!S.materials.length){toast('Cadastre um material antes, na aba Estoque');return}
   var h=numv($('#qH').value),w=numv($('#qW').value),qs=$('#qQ').value.trim(),q=qs?Math.round(numv(qs)):1;
   if(!(h>0)){toast('Digite a largura');$('#qH').focus();return}
   if(!(w>0)){toast('Digite o comprimento');$('#qW').focus();return}
   if(!(q>=1)){toast('Quantidade inválida');$('#qQ').focus();return}
   var name=$('#qName').value.trim()||('Peça '+(S.parts.length+1));
-  S.parts.push({id:uid(),name:name,mat:$('#qMat').value||S.stock[0].id,w:w,h:h,qty:q,color:COLORS[S.parts.length%COLORS.length]});
+  S.parts.push({id:uid(),name:name,mat:$('#qMat').value||S.materials[0].id,w:w,h:h,qty:q,color:COLORS[S.parts.length%COLORS.length]});
   changed();renderParts();
   toast('Incluída: '+name+' '+w+'×'+h+' ×'+q);
   QF.forEach(function(s){$(s).value=''});
@@ -159,8 +195,8 @@ $('#partList').addEventListener('input',function(e){editRow(e,S.parts)});
 $('#partList').addEventListener('change',function(e){editRow(e,S.parts)});
 $('#partList').addEventListener('click',function(e){if(e.target.dataset.del){var id=e.target.closest('[data-id]').dataset.id;S.parts=S.parts.filter(function(s){return s.id!==id});changed();renderParts()}});
 $('#addPart').onclick=function(){
-  S.parts.push({id:uid(),name:'Peça '+(S.parts.length+1),mat:(S.stock[0]||{}).id||'',w:500,h:300,qty:1,color:COLORS[S.parts.length%COLORS.length]});changed();renderParts()};
-$('#clearAll').onclick=function(){S={stock:[],parts:[],cfg:S.cfg,proj:S.proj};plan=null;changed();renderStock();renderParts();toast('Dados do exemplo removidos')};
+  S.parts.push({id:uid(),name:'Peça '+(S.parts.length+1),mat:(S.materials[0]||{}).id||'',w:500,h:300,qty:1,color:COLORS[S.parts.length%COLORS.length]});changed();renderParts()};
+$('#clearAll').onclick=function(){S={materials:[],stock:[],parts:[],cfg:S.cfg,proj:S.proj};plan=null;changed();renderStock();renderParts();toast('Dados do exemplo removidos')};
 
 /* ---------- ajustes ---------- */
 function seg(id,key,conv){
@@ -351,12 +387,12 @@ function generate(ms){
   var doneSet={};Object.keys(alts).forEach(function(k){alts[k].sheets.forEach(function(sh){sh.placed.forEach(function(p){if(p.done)doneSet[p.pid+'|'+p.n]=1})})});
   var cfg=S.cfg,outs={H:[],V:[]},unpl={H:[],V:[]};
   var cands=cfg.dir==='auto'?[['H',0],['V',0],['SAS',0],['LAS',0]]:cfg.dir==='L'?[['H','L']]:[[cfg.dir,0]];
-  var mats={};S.parts.forEach(function(p){var k=canonMat(p.mat);(mats[k]=mats[k]||[]).push(p)});
+  var mats={};S.parts.forEach(function(p){(mats[p.mat]=mats[p.mat]||[]).push(p)});
   Object.keys(mats).forEach(function(mid){
-    var st=S.stock.find(function(q){return q.id===mid});
+    var st=matById(mid);
     var items=[];mats[mid].forEach(function(p){for(var i=0;i<p.qty;i++)items.push({pid:p.id,name:p.name,color:p.color,w:p.w,h:p.h,n:i+1,of:p.qty})});
     if(!st){unpl.H=unpl.H.concat(items);unpl.V=unpl.V.concat(items);return}
-    var insts=[];S.stock.filter(function(q){return q.id===mid||sameMat(q,st)||scrapOf(q,st)}).forEach(function(q){for(var i=0;i<q.qty;i++)insts.push({stockId:q.id,name:q.name,w:q.w,h:q.h,grain:q.grain,scrap:q.scrap})});
+    var insts=[];S.stock.filter(function(q){return q.mat===mid}).forEach(function(q){for(var i=0;i<q.qty;i++)insts.push({stockId:q.id,name:st.name,w:q.w,h:q.h,grain:!!st.grain,scrap:!!q.scrap})});
     if(cfg.scrap)insts.sort(function(a,b){return (b.scrap?1:0)-(a.scrap?1:0)||(a.scrap&&b.scrap?b.w*b.h-a.w*a.h:0)});
     else insts.sort(function(a,b){return (a.scrap?1:0)-(b.scrap?1:0)});
     var bH=null,bV=null;
@@ -405,24 +441,6 @@ function generate(ms){
   if(alts.V){var hh=holeBest(alts.H,'H'),hv=holeBest(alts.V,'V');if((hv?hv.a:0)>(hh?hh.a:0))act='V'}
   if((S.cfg.sobra==='H'||S.cfg.sobra==='V')&&alts[S.cfg.sobra])act=S.cfg.sobra;
   plan=alts[act];dirty=false;sel=null;hist=[];V={};savePlan();
-}
-function normName(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(retalho|retalhos|sobra|sobras|de|do|da)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()}
-/* Um retalho serve para as peças de uma chapa quando foi ligado a ela, ou, no automático, quando o nome bate (ex.: "Retalho MDF Branco 15 mm"). */
-function scrapOf(q,st){
-  if(!q.scrap||!st||q.id===st.id||st.scrap)return false;
-  if(q.of){if(q.of===st.id)return true;var o=S.stock.find(function(x){return x.id===q.of});return !!o&&sameMat(o,st)}
-  var a=normName(q.name),b=normName(st.name);
-  return !!a&&!!b&&(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0);
-}
-/* Chapas do estoque com o mesmo nome (mesmo material) e tamanhos diferentes formam um só grupo:
-   as peças de qualquer uma delas podem ir para as outras. */
-function sameMat(q,st){
-  if(!st||q.id===st.id||q.scrap||st.scrap)return false;
-  var a=normName(q.name),b=normName(st.name);return !!a&&a===b;
-}
-function canonMat(id){
-  var st=S.stock.find(function(q){return q.id===id});if(!st||st.scrap)return id;
-  var f=S.stock.find(function(q){return !q.scrap&&(q.id===id||sameMat(q,st))});return f?f.id:id;
 }
 function setPlan(p){plan=p;alts[act]=p}
 function curOri(){return alts.H&&alts.V?act:undefined}
@@ -802,7 +820,7 @@ $('#projSave').onclick=async function(){
   if(!ready()){toast('Entre na sua conta para salvar projetos');return}
   var name=($('#projName').value||'').trim()||'Projeto sem nome';S.proj.name=name;$('#projName').value=name;
   if(!S.proj.id)S.proj.id='p'+uid()+Date.now().toString(36);
-  var data={stock:clone(S.stock),parts:clone(S.parts),cfg:clone(S.cfg),plan:(plan&&!dirty)?clone({alts:alts,act:act}):null};
+  var data={materials:clone(S.materials),stock:clone(S.stock),parts:clone(S.parts),cfg:clone(S.cfg),plan:(plan&&!dirty)?clone({alts:alts,act:act}):null};
   try{await col().doc(S.proj.id).set({name:name,updated:Date.now(),data:data});save();toast('Projeto salvo: '+name)}
   catch(e){toast('Não foi possível salvar o projeto agora')}
 };
@@ -821,7 +839,7 @@ $('#projList').addEventListener('click',async function(e){
   if(o){
     try{var s=await col().doc(o).get();if(!s.exists){toast('Projeto não encontrado');return}
       var v=clone(s.data()),dt=v.data||{};
-      S.stock=dt.stock||[];S.parts=dt.parts||[];S.cfg=dt.cfg||S.cfg;if(!S.cfg.sobra)S.cfg.sobra='auto';S.proj={id:o,name:v.name||''};
+      var md=migrateMat({materials:dt.materials,stock:dt.stock||[],parts:dt.parts||[]});S.materials=md.materials;S.stock=md.stock;S.parts=md.parts;S.cfg=dt.cfg||S.cfg;if(!S.cfg.sobra)S.cfg.sobra='auto';S.proj={id:o,name:v.name||''};
       if(dt.plan&&dt.plan.alts){alts=dt.plan.alts;act=dt.plan.act||'H';plan=alts[act]||null}else if(dt.plan&&dt.plan.sheets){alts={H:dt.plan};act='H';plan=dt.plan}else{alts={};plan=null}
       dirty=!plan;sel=null;hist=[];save();savePlan();renderAll();$('#projList').innerHTML='';toast('Projeto aberto: '+(v.name||''));go(plan?'plano':'estoque');
     }catch(err){toast('Não foi possível abrir o projeto')}
@@ -834,7 +852,7 @@ $('#projList').addEventListener('click',async function(e){
 });
 $('#projNew').onclick=function(){
   arm($('#projNew'),'Descartar e começar novo?',function(){
-    S={stock:[],parts:[],cfg:S.cfg,proj:{id:null,name:''}};plan=null;alts={};dirty=true;sel=null;hist=[];save();savePlan();renderAll();go('estoque');toast('Projeto novo em branco');
+    S={materials:[],stock:[],parts:[],cfg:S.cfg,proj:{id:null,name:''}};plan=null;alts={};dirty=true;sel=null;hist=[];save();savePlan();renderAll();go('estoque');toast('Projeto novo em branco');
   });
 };
 function setAcctUi(){
