@@ -18,7 +18,7 @@ function seed(){
     {id:uid(),name:'Prateleira',mat:a,w:560,h:520,qty:1,color:COLORS[3]},
     {id:uid(),name:'Frente de gaveta',mat:a,w:560,h:180,qty:4,color:COLORS[4]},
     {id:uid(),name:'Fundo de gaveta',mat:a,w:520,h:120,qty:4,color:COLORS[5]}],
-  cfg:{v2:1,sobra:'auto',dir:'auto',grain:true,prio:'maior',rotate:true,scrap:false,kerf:3,trim:10}};
+  cfg:{v2:1,v3:1,sobra:'auto',dir:'auto',grain:true,prio:'maior',rotate:true,scrap:true,kerf:3,trim:10}};
 }
 var S=null;
 try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
@@ -26,6 +26,7 @@ if(!S||!S.stock||!S.parts||!S.cfg)S=seed();
 if(!S.proj)S.proj={id:null,name:''};
 if(!S.cfg.v2){S.cfg.prio='maior';S.cfg.v2=1}
 if(!S.cfg.sobra)S.cfg.sobra='auto';
+if(!S.cfg.v3){S.cfg.scrap=true;S.cfg.v3=1}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 var lastMeta={},plan=null,dirty=true,sel=null,hist=[],V={},alts={},act='H';
@@ -53,10 +54,11 @@ function renderStock(){
     '<label class="nu">Qtd.<input type="number" data-k="qty" min="0" value="'+s.qty+'"></label>'+
     '<label class="ck"><input type="checkbox" data-k="grain"'+(s.grain?' checked':'')+'>Tem veio</label>'+
     '<label class="ck"><input type="checkbox" data-k="scrap"'+(s.scrap?' checked':'')+'>Retalho</label>'+
+    (s.scrap?'<label class="mt">Retalho de<select data-k="of"><option value="">Automático (pelo nome)</option>'+S.stock.filter(function(q){return !q.scrap}).map(function(q){return '<option value="'+q.id+'"'+(s.of===q.id?' selected':'')+'>'+esc(q.name)+'</option>'}).join('')+'</select></label>':'')+
     '<button class="btn del" data-del="1">Remover</button></div></div>'}).join('')||'<div class="note">Nenhuma chapa. Adicione uma para começar.</div>';
 }
 $('#stockList').addEventListener('input',function(e){editRow(e,S.stock,false)});
-$('#stockList').addEventListener('change',function(e){editRow(e,S.stock,false);if(e.target.dataset.k==='name')renderParts()});
+$('#stockList').addEventListener('change',function(e){editRow(e,S.stock,false);var k=e.target.dataset.k;if(k==='name')renderParts();if(k==='scrap'||k==='name')renderStock()});
 $('#stockList').addEventListener('click',function(e){if(e.target.dataset.del){var id=e.target.closest('.rowc').dataset.id;S.stock=S.stock.filter(function(s){return s.id!==id});changed();renderStock();renderParts()}});
 $('#addStock').onclick=function(){S.stock.push({id:uid(),name:'Nova chapa',w:2750,h:1850,qty:1,grain:false,scrap:false});changed();renderStock();renderParts()};
 function editRow(e,list){
@@ -354,8 +356,9 @@ function generate(ms){
     var st=S.stock.find(function(q){return q.id===mid});
     var items=[];mats[mid].forEach(function(p){for(var i=0;i<p.qty;i++)items.push({pid:p.id,name:p.name,color:p.color,w:p.w,h:p.h,n:i+1,of:p.qty})});
     if(!st){unpl.H=unpl.H.concat(items);unpl.V=unpl.V.concat(items);return}
-    var insts=[];S.stock.filter(function(q){return q.id===mid}).forEach(function(q){for(var i=0;i<q.qty;i++)insts.push({stockId:q.id,name:q.name,w:q.w,h:q.h,grain:q.grain,scrap:q.scrap})});
-    if(cfg.scrap)insts.sort(function(a,b){return (b.scrap?1:0)-(a.scrap?1:0)});
+    var insts=[];S.stock.filter(function(q){return q.id===mid||scrapOf(q,st)}).forEach(function(q){for(var i=0;i<q.qty;i++)insts.push({stockId:q.id,name:q.name,w:q.w,h:q.h,grain:q.grain,scrap:q.scrap})});
+    if(cfg.scrap)insts.sort(function(a,b){return (b.scrap?1:0)-(a.scrap?1:0)||(a.scrap&&b.scrap?b.w*b.h-a.w*a.h:0)});
+    else insts.sort(function(a,b){return (a.scrap?1:0)-(b.scrap?1:0)});
     var bH=null,bV=null;
     cands.forEach(function(cd){
       var pols=!cfg.rotate?['none']:(cd[1]==='L'?['longx']:['none','any','longx']);
@@ -388,20 +391,28 @@ function generate(ms){
     lastMeta={H:bH&&bH.meta,V:bV&&bV.meta};
     [['H',bH],['V',bV]].forEach(function(e){
       e[1].sheets.forEach(function(sh){
-        outs[e[0]].push({name:sh.inst.name,stockId:sh.inst.stockId,w:sh.inst.w,h:sh.inst.h,grain:sh.inst.grain,
+        outs[e[0]].push({name:sh.inst.name,stockId:sh.inst.stockId,w:sh.inst.w,h:sh.inst.h,grain:sh.inst.grain,scrap:!!sh.inst.scrap,
           placed:sh.placed.map(function(p){return {id:uid(),pid:p.item.pid,name:p.item.name,color:p.item.color,n:p.item.n,of:p.item.of,ow:p.item.w,oh:p.item.h,x:p.x,y:p.y,w:p.w,h:p.h}})});
       });
       unpl[e[0]]=unpl[e[0]].concat(e[1].rest);
     });
   });
   alts={};
-  ['H','V'].forEach(function(k){var n=0;outs[k].forEach(function(sh){sh.label='Chapa '+(++n)+' · '+sh.name});alts[k]={sheets:outs[k],unplaced:unpl[k]}});
+  ['H','V'].forEach(function(k){var n=0;outs[k].forEach(function(sh){sh.label=(sh.scrap?'Retalho ':'Chapa ')+(++n)+' · '+sh.name});alts[k]={sheets:outs[k],unplaced:unpl[k]}});
   Object.keys(alts).forEach(function(k){alts[k].sheets.forEach(function(sh){sh.placed.forEach(function(p){if(doneSet[p.pid+'|'+p.n])p.done=true})})});
   if(altSig(alts.H)===altSig(alts.V))delete alts.V;
   act='H';
   if(alts.V){var hh=holeBest(alts.H,'H'),hv=holeBest(alts.V,'V');if((hv?hv.a:0)>(hh?hh.a:0))act='V'}
   if((S.cfg.sobra==='H'||S.cfg.sobra==='V')&&alts[S.cfg.sobra])act=S.cfg.sobra;
   plan=alts[act];dirty=false;sel=null;hist=[];V={};savePlan();
+}
+function normName(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(retalho|retalhos|sobra|sobras|de|do|da)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()}
+/* Um retalho serve para as peças de uma chapa quando foi ligado a ela, ou, no automático, quando o nome bate (ex.: "Retalho MDF Branco 15 mm"). */
+function scrapOf(q,st){
+  if(!q.scrap||!st||q.id===st.id||st.scrap)return false;
+  if(q.of)return q.of===st.id;
+  var a=normName(q.name),b=normName(st.name);
+  return !!a&&!!b&&(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0);
 }
 function setPlan(p){plan=p;alts[act]=p}
 function curOri(){return alts.H&&alts.V?act:undefined}
