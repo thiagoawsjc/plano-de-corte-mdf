@@ -351,12 +351,12 @@ function generate(ms){
   var doneSet={};Object.keys(alts).forEach(function(k){alts[k].sheets.forEach(function(sh){sh.placed.forEach(function(p){if(p.done)doneSet[p.pid+'|'+p.n]=1})})});
   var cfg=S.cfg,outs={H:[],V:[]},unpl={H:[],V:[]};
   var cands=cfg.dir==='auto'?[['H',0],['V',0],['SAS',0],['LAS',0]]:cfg.dir==='L'?[['H','L']]:[[cfg.dir,0]];
-  var mats={};S.parts.forEach(function(p){(mats[p.mat]=mats[p.mat]||[]).push(p)});
+  var mats={};S.parts.forEach(function(p){var k=canonMat(p.mat);(mats[k]=mats[k]||[]).push(p)});
   Object.keys(mats).forEach(function(mid){
     var st=S.stock.find(function(q){return q.id===mid});
     var items=[];mats[mid].forEach(function(p){for(var i=0;i<p.qty;i++)items.push({pid:p.id,name:p.name,color:p.color,w:p.w,h:p.h,n:i+1,of:p.qty})});
     if(!st){unpl.H=unpl.H.concat(items);unpl.V=unpl.V.concat(items);return}
-    var insts=[];S.stock.filter(function(q){return q.id===mid||scrapOf(q,st)}).forEach(function(q){for(var i=0;i<q.qty;i++)insts.push({stockId:q.id,name:q.name,w:q.w,h:q.h,grain:q.grain,scrap:q.scrap})});
+    var insts=[];S.stock.filter(function(q){return q.id===mid||sameMat(q,st)||scrapOf(q,st)}).forEach(function(q){for(var i=0;i<q.qty;i++)insts.push({stockId:q.id,name:q.name,w:q.w,h:q.h,grain:q.grain,scrap:q.scrap})});
     if(cfg.scrap)insts.sort(function(a,b){return (b.scrap?1:0)-(a.scrap?1:0)||(a.scrap&&b.scrap?b.w*b.h-a.w*a.h:0)});
     else insts.sort(function(a,b){return (a.scrap?1:0)-(b.scrap?1:0)});
     var bH=null,bV=null;
@@ -413,6 +413,16 @@ function scrapOf(q,st){
   if(q.of)return q.of===st.id;
   var a=normName(q.name),b=normName(st.name);
   return !!a&&!!b&&(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0);
+}
+/* Chapas do estoque com o mesmo nome (mesmo material) e tamanhos diferentes formam um só grupo:
+   as peças de qualquer uma delas podem ir para as outras. */
+function sameMat(q,st){
+  if(!st||q.id===st.id||q.scrap||st.scrap)return false;
+  var a=normName(q.name),b=normName(st.name);return !!a&&a===b;
+}
+function canonMat(id){
+  var st=S.stock.find(function(q){return q.id===id});if(!st||st.scrap)return id;
+  var f=S.stock.find(function(q){return !q.scrap&&(q.id===id||sameMat(q,st))});return f?f.id:id;
 }
 function setPlan(p){plan=p;alts[act]=p}
 function curOri(){return alts.H&&alts.V?act:undefined}
