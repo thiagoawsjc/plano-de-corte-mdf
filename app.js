@@ -478,13 +478,18 @@ function layoutIn(name,dims,bw,bh,fmax,minf,meas){
     var lines=wrapWords(words,bw,f,meas);if(!lines)continue;
     var fd=f*0.75,lh=f*1.12,hN=lines.length*lh,hD=fd*1.25;
     if(meas(dims,fd)<=bw&&hN+hD<=bh)return {f:f,fd:fd,lh:lh,lines:lines,dims:dims,h:hN+hD};
-    if(hN<=bh)return {f:f,fd:fd,lh:lh,lines:lines,dims:null,h:hN};
+  }
+  /* A medida aparece sempre: sem espaço para o nome, mostra só a medida, do tamanho que couber. */
+  if(!dims)return null;
+  for(var g=fmax;g>=0.5;g*=0.93){
+    if(meas(dims,g)<=bw&&g*1.25<=bh)return {f:g,fd:g,lh:g*1.12,lines:[],dims:dims,h:g*1.25};
   }
   return null;
 }
 function layoutLabel(name,dims,w,h,fmax,minf,meas){
   var hz=layoutIn(name,dims,w*0.92,h*0.92,fmax,minf,meas),vt=layoutIn(name,dims,h*0.92,w*0.92,fmax,minf,meas);
-  if(vt&&(!hz||vt.f>hz.f*1.05)){vt.vert=true;return vt}
+  function sc(L){return L?(L.lines.length?1e6:0)+L.f:-1}
+  if(vt&&sc(vt)>sc(hz)*1.05){vt.vert=true;return vt}
   return hz;
 }
 function labelSvg(p){
