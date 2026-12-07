@@ -186,6 +186,9 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;margin-top:10px}
     <button class="btn" id="projSave">💾 Salvar projeto</button>
     <button class="btn sec" id="projOpen">📁 Meus projetos</button>
     <button class="btn sec" id="projNew">➕ Novo projeto</button>
+    <button class="btn sec" id="bkImport" type="button">⬆ Importar backup</button>
+    <button class="btn sec" id="bkExport" type="button">⬇ Exportar backup</button>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden>
   </div>
   <div class="acctrow"><p class="sub" id="acct">Verificando sua conta…</p><button class="btn sm" id="loginBtn" type="button" hidden>Entrar com Google</button><button class="btn sec sm" id="logoutBtn" type="button" hidden>Sair</button></div>
   <div id="projList"></div>
@@ -254,6 +257,6 @@ details summary{cursor:pointer;font-weight:600;font-size:14px;margin-top:10px}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="firebase-config.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

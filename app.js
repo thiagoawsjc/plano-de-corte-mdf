@@ -823,8 +823,29 @@ $('#projNew').onclick=function(){
   });
 };
 function setAcctUi(){
-  var on=ready();$('#projSave').disabled=!on;$('#projOpen').disabled=!on;
+  var on=ready();$('#projSave').disabled=!on;$('#projOpen').disabled=!on;$('#bkImport').disabled=!on;$('#bkExport').disabled=!on;
 }
+/* Backup: exporta todos os projetos da conta num arquivo .json e importa de volta (ex.: projetos salvos em outra conta). */
+$('#bkExport').onclick=async function(){
+  if(!ready()){toast('Entre na sua conta para exportar');return}
+  try{var snap=await col().get(),list=snap.docs.map(function(d){var o=d.data()||{};return {id:d.id,name:o.name||'',updated:o.updated||0,data:o.data||{}}});
+    var blob=new Blob([JSON.stringify({app:'plano-corte-mdf',versao:1,projetos:list})],{type:'application/json'});
+    await saveFile('Plano de corte - backup.json',blob);
+  }catch(e){toast('Não foi possível exportar')}
+};
+$('#bkImport').onclick=function(){if(!ready()){toast('Entre na sua conta para importar');return}$('#bkFile').value='';$('#bkFile').click()};
+$('#bkFile').onchange=async function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  try{
+    var j=JSON.parse(await f.text()),list=(j&&j.projetos)||[];
+    if(!Array.isArray(list)||!list.length){toast('Arquivo sem projetos');return}
+    var n=0;
+    for(var i=0;i<list.length;i++){var p=list[i];if(!p||!p.data)continue;
+      var id=String(p.id||('p'+uid()+Date.now().toString(36))).replace(/[^A-Za-z0-9_-]/g,'');
+      await col().doc(id).set({name:String(p.name||'Projeto importado'),updated:+p.updated||Date.now(),data:JSON.parse(JSON.stringify(p.data))});n++}
+    toast(n+' projeto(s) importado(s) para a sua conta');$('#projList').innerHTML='';$('#projOpen').click();
+  }catch(e){toast('Não foi possível importar este arquivo')}
+};
 function loadScript(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 /* Login com Google (Firebase). Ativo quando firebase-config.js tem a configuração do projeto. */
 async function initFirebase(acct){
