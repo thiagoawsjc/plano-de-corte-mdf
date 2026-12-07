@@ -449,9 +449,10 @@ function optDetail(pl,k,t,u){
   return '<span class="od"><i>Aproveitado</i><em>'+pc(u)+'</em>'+rows+'<i>Sobra total</i><em>'+m2(t-u)+' · '+pc(t-u)+'</em><i>Cortes</i><em>'+cutCountPlan(pl)+' no total</em></span>';
 }
 function sheetUsed(sh){return sh.placed.reduce(function(a,p){return a+p.w*p.h},0)}
-var LSTEPS=[0.6,0.8,1,1.3,1.7,2.2,3],labIdx=2;
-try{var li=parseInt(localStorage.getItem(KEY+'-ls'),10);if(li>=0&&li<LSTEPS.length)labIdx=li}catch(e){}
-function labScale(){return LSTEPS[labIdx]}
+/* Fonte das peças no plano: nível de 5 a 20 (10 = tamanho padrão). */
+var LMIN=5,LMAX=20,labLv=10;
+try{var li=parseInt(localStorage.getItem(KEY+'-lv'),10);if(li>=LMIN&&li<=LMAX)labLv=li}catch(e){}
+function labScale(){return labLv/10}
 function wrapWords(words,maxW,f,meas){
   var lines=[],cur='';
   for(var i=0;i<words.length;i++){
@@ -477,7 +478,7 @@ function layoutLabel(name,dims,w,h,fmax,minf,meas){
   return hz;
 }
 function labelSvg(p){
-  var meas=function(t,f){return t.length*0.6*f},L=layoutLabel(p.name,p.w+'×'+p.h,p.w,p.h,90*labScale(),10,meas);
+  var meas=function(t,f){return t.length*0.6*f},L=layoutLabel(p.name,p.w+'×'+p.h,p.w,p.h,90*labScale(),Math.min(10,90*labScale()*0.5),meas);
   if(!L)return '';
   var cx=p.x+p.w/2,cy=p.y+p.h/2,top=cy-L.h/2,s='';
   L.lines.forEach(function(t,i){s+='<text x="'+cx+'" y="'+(top+i*L.lh+L.f*0.82)+'" font-size="'+L.f+'" text-anchor="middle">'+esc(t)+'</text>'});
@@ -542,7 +543,7 @@ function renderPlan(){
       sh.placed.map(function(p){return '<g class="pc'+(sel===p.id?' sel':'')+'" data-id="'+p.id+'"><rect class="b" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" fill="'+pieceFill(p)+'" stroke="rgba(255,255,255,.7)" stroke-width="3"/>'+labelSvg(p)+checkSvg(p)+'</g>'}).join('')+holeSvg(sh)+'</g></svg></div>';
     var rows=groupPieces(sh.placed).map(function(p){
       return '<tr><td><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+'</td><td class="dm">'+edField(p,'ow')+' × '+edField(p,'oh')+(p.rot?' <small>girada</small>':'')+'</td><td><b>'+p.qty+'</b></td><td>'+p.done+'/'+p.qty+'</td></tr>'}).join('');
-    return '<div class="card sheetcard"><div class="sh-head"><span class="t">'+esc(sh.label)+'</span><span class="m">'+sh.w+'×'+sh.h+' mm · '+pct+'% · '+doneCnt(sh)+'/'+sh.placed.length+' cortadas'+(sh.grain?' · veio':'')+'</span><span class="tools"><button class="btn sec xs" data-z="out" data-i="'+i+'" aria-label="Diminuir zoom">−</button><button class="btn sec xs" data-z="in" data-i="'+i+'" aria-label="Aumentar zoom">+</button><button class="btn sec xs" data-ls="-1" aria-label="Diminuir fonte das peças" title="Fonte das peças">A−</button><button class="btn sec xs" data-ls="1" aria-label="Aumentar fonte das peças" title="Fonte das peças">A+</button><button class="btn sec xs" data-z="fit" data-i="'+i+'">Ajustar</button><button class="btn sec xs" data-z="rot" data-i="'+i+'">Girar</button><button class="btn sec xs" data-img="'+i+'">Imagem</button></span></div>'+svg+
+    return '<div class="card sheetcard"><div class="sh-head"><span class="t">'+esc(sh.label)+'</span><span class="m">'+sh.w+'×'+sh.h+' mm · '+pct+'% · '+doneCnt(sh)+'/'+sh.placed.length+' cortadas'+(sh.grain?' · veio':'')+'</span><span class="tools"><button class="btn sec xs" data-z="out" data-i="'+i+'" aria-label="Diminuir zoom">−</button><button class="btn sec xs" data-z="in" data-i="'+i+'" aria-label="Aumentar zoom">+</button><button class="btn sec xs" data-ls="-1" aria-label="Diminuir fonte das peças" title="Fonte das peças">A−</button><span class="m" title="Fonte das peças (5 a 20)" style="align-self:center;min-width:42px;text-align:center">Fonte '+labLv+'</span><button class="btn sec xs" data-ls="1" aria-label="Aumentar fonte das peças" title="Fonte das peças">A+</button><button class="btn sec xs" data-z="fit" data-i="'+i+'">Ajustar</button><button class="btn sec xs" data-z="rot" data-i="'+i+'">Girar</button><button class="btn sec xs" data-img="'+i+'">Imagem</button></span></div>'+svg+
       '<details data-i="'+i+'"><summary>Lista de cortes desta chapa</summary><div class="tw"><table class="cuts"><tr><th>Peça</th><th>Comprimento × Largura (mm)</th><th>Qtd.</th><th>Cortadas</th></tr>'+rows+'</table></div></details></div>';
   }).join('');
   document.querySelectorAll('.ed').forEach(function(i){i.onchange=function(){editDims(i)}});
@@ -550,7 +551,8 @@ function renderPlan(){
   Object.keys(openD).forEach(function(k){var d=document.querySelector('#sheets details[data-i="'+k+'"]');if(d)d.open=true});
   Object.keys(scr).forEach(function(k){var v=document.querySelector('#sheets .vp[data-i="'+k+'"]');if(v){v.scrollLeft=scr[k][0];v.scrollTop=scr[k][1]}});
   document.querySelectorAll('[data-ls]').forEach(function(b){b.onclick=function(){
-    labIdx=Math.max(0,Math.min(LSTEPS.length-1,labIdx+(+b.dataset.ls)));try{localStorage.setItem(KEY+'-ls',labIdx)}catch(e){}renderPlan()}});
+    var nv=Math.max(LMIN,Math.min(LMAX,labLv+(+b.dataset.ls)));if(nv===labLv){toast(nv===LMIN?'Fonte mínima: 5':'Fonte máxima: 20');return}
+    labLv=nv;try{localStorage.setItem(KEY+'-lv',labLv)}catch(e){}renderPlan()}});
   document.querySelectorAll('[data-z]').forEach(function(b){b.onclick=function(){viewAct(+b.dataset.i,b.dataset.z)}});
   document.querySelectorAll('[data-img]').forEach(function(b){b.onclick=function(){exportPng(+b.dataset.img)}});
   renderSel();
