@@ -28,7 +28,7 @@ if(!S.proj)S.proj={id:null,name:''};
 if(!S.cfg.v2){S.cfg.prio='maior';S.cfg.v2=1}
 if(!S.cfg.sobra)S.cfg.sobra='auto';
 if(!S.cfg.v3){S.cfg.scrap=true;S.cfg.v3=1}
-migrateMat(S);
+if(!S.materials){migrateMat(S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* Cadastro em dois níveis: materiais (nome, veio) e, em cada material, as medidas de chapa e retalhos em estoque.
    Converte o formato antigo (uma lista de chapas com nome) agrupando pelo nome. Peças passam a apontar para o material. */
 function migrateMat(D){
@@ -575,7 +575,7 @@ function renderPlan(){
       '<rect x="'+T+'" y="'+T+'" width="'+(sh.w-2*T)+'" height="'+(sh.h-2*T)+'" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="14 10"/>'+
       sh.placed.map(function(p){return '<g class="pc'+(sel===p.id?' sel':'')+'" data-id="'+p.id+'"><rect class="b" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" fill="'+pieceFill(p)+'" stroke="rgba(255,255,255,.7)" stroke-width="3"/>'+labelSvg(p)+checkSvg(p)+'</g>'}).join('')+holeSvg(sh)+'</g></svg></div>';
     var rows=groupPieces(sh.placed).map(function(p){
-      return '<tr><td><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+'</td><td class="dm">'+edField(p,'ow')+' × '+edField(p,'oh')+(p.rot?' <small>girada</small>':'')+'</td><td><b>'+p.qty+'</b></td><td>'+p.done+'/'+p.qty+'</td></tr>'}).join('');
+      return '<tr><td><span class="dot" style="background:'+p.color+'"></span>'+esc(p.name)+'</td><td class="dm">'+p.ow+' × '+p.oh+(p.rot?' <small>girada</small>':'')+'</td><td><b>'+p.qty+'</b></td><td>'+p.done+'/'+p.qty+'</td></tr>'}).join('');
     return '<div class="card sheetcard"><div class="sh-head"><span class="t">'+esc(sh.label)+'</span><span class="m">'+sh.w+'×'+sh.h+' mm · '+pct+'% · '+doneCnt(sh)+'/'+sh.placed.length+' cortadas'+(sh.grain?' · veio':'')+'</span><span class="tools"><button class="btn sec xs" data-z="out" data-i="'+i+'" aria-label="Diminuir zoom">−</button><button class="btn sec xs" data-z="in" data-i="'+i+'" aria-label="Aumentar zoom">+</button><button class="btn sec xs" data-ls="-1" aria-label="Diminuir fonte das peças" title="Fonte das peças">A−</button><span class="m" title="Fonte das peças (5 a 20)" style="align-self:center;min-width:42px;text-align:center">Fonte '+labLv+'</span><button class="btn sec xs" data-ls="1" aria-label="Aumentar fonte das peças" title="Fonte das peças">A+</button><button class="btn sec xs" data-z="fit" data-i="'+i+'">Ajustar</button><button class="btn sec xs" data-z="rot" data-i="'+i+'">Girar</button><button class="btn sec xs" data-img="'+i+'">Imagem</button></span></div>'+svg+
       '<details data-i="'+i+'"><summary>Lista de cortes desta chapa</summary><div class="tw"><table class="cuts"><tr><th>Peça</th><th>Comprimento × Largura (mm)</th><th>Qtd.</th><th>Cortadas</th></tr>'+rows+'</table></div></details></div>';
   }).join('');
