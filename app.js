@@ -398,7 +398,7 @@ function generate(ms){
     });
   });
   alts={};
-  ['H','V'].forEach(function(k){var n=0;outs[k].forEach(function(sh){sh.label=(sh.scrap?'Retalho ':'Chapa ')+(++n)+' · '+sh.name});alts[k]={sheets:outs[k],unplaced:unpl[k]}});
+  ['H','V'].forEach(function(k){var n=0,nr=0;outs[k].forEach(function(sh){sh.label=(sh.scrap?'Retalho '+(++nr):'Chapa '+(++n))+' · '+sh.name});alts[k]={sheets:outs[k],unplaced:unpl[k]}});
   Object.keys(alts).forEach(function(k){alts[k].sheets.forEach(function(sh){sh.placed.forEach(function(p){if(doneSet[p.pid+'|'+p.n])p.done=true})})});
   if(altSig(alts.H)===altSig(alts.V))delete alts.V;
   act='H';
