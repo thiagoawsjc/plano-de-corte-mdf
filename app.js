@@ -703,11 +703,12 @@ $('#sheets').addEventListener('pointerdown',function(e){
     pan=null;tap=null;var a=pts[ids[0]],b=pts[ids[1]];
     pinch={i:i,d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:(V[i]||{z:1}).z};svg.setPointerCapture(e.pointerId);return;
   }
-  e.preventDefault();
+  /* No celular o dedo rola a página e a vista normalmente; só o mouse arrasta a vista com zoom. */
+  if(e.pointerType==='mouse')e.preventDefault();
   var g=e.target.closest('.pc');
   tap={id:g?g.dataset.id:null,x:e.clientX,y:e.clientY,moved:false};
-  if((V[i]||{z:1}).z>1){var vp=svg.parentElement;pan={vp:vp,sx:e.clientX,sy:e.clientY,l:vp.scrollLeft,t:vp.scrollTop}}
-  svg.setPointerCapture(e.pointerId);
+  if(e.pointerType==='mouse'&&(V[i]||{z:1}).z>1){var vp=svg.parentElement;pan={vp:vp,sx:e.clientX,sy:e.clientY,l:vp.scrollLeft,t:vp.scrollTop}}
+  if(e.pointerType==='mouse')svg.setPointerCapture(e.pointerId);
 });
 $('#sheets').addEventListener('pointermove',function(e){
   if(pts[e.pointerId]){pts[e.pointerId].x=e.clientX;pts[e.pointerId].y=e.clientY}
