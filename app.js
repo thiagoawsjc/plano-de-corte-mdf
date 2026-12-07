@@ -410,7 +410,7 @@ function normName(t){return String(t||'').toLowerCase().normalize('NFD').replace
 /* Um retalho serve para as peças de uma chapa quando foi ligado a ela, ou, no automático, quando o nome bate (ex.: "Retalho MDF Branco 15 mm"). */
 function scrapOf(q,st){
   if(!q.scrap||!st||q.id===st.id||st.scrap)return false;
-  if(q.of)return q.of===st.id;
+  if(q.of){if(q.of===st.id)return true;var o=S.stock.find(function(x){return x.id===q.of});return !!o&&sameMat(o,st)}
   var a=normName(q.name),b=normName(st.name);
   return !!a&&!!b&&(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0);
 }
