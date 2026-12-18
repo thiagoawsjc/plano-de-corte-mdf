@@ -108,3 +108,7 @@ details.amb > summary { cursor: pointer; padding: 10px 12px; font: 600 14px var(
 #modForm.allmin > :not(h2) { display: none; }
 details.mdet { border-top: 1px solid var(--line); padding: 4px 0 8px; margin-top: 10px; }
 details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8px 0; }
+
+#modForm .grid, #ambBox .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#modForm .grid.col1, #ambBox .grid.col1 { grid-template-columns: minmax(0, 1fr); max-width: 420px; }
+@media (max-width: 420px) { #modForm .grid, #ambBox .grid { grid-template-columns: minmax(0, 1fr); } }

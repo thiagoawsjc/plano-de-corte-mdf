@@ -189,9 +189,9 @@
     if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
     f.innerHTML = '<h2>Módulo selecionado</h2>' +
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
-      '<h3>Medidas em milímetros</h3><div class="grid">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
-      '<h3>Posição na parede</h3><div class="grid">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
-      '<h3>Portas, gavetas e prateleiras</h3><div class="grid">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>' +
+      '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
+      '<h3>Posição na parede</h3><div class="grid col1">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
+      '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>' +
       '<h3>Construção</h3><div class="grid">' +
       '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
       '<label class="f">Fixação<select data-k="fixacao">' + opts([['confirmat', 'Parafuso (aparece na lateral)'], ['minifix', 'Parafuso escondido (com tambor e pino)'], ['cavilha', 'Pino de madeira e cola']], m.fixacao) + '</select></label>' +
@@ -288,10 +288,10 @@
     var a = p.amb;
     function nf(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + ALIM[k][0] + '" max="' + ALIM[k][1] + '" data-a="' + k + '" value="' + a[k] + '"></label>'; }
     var h = '<summary>Ambiente: piso, paredes, janelas e portas</summary><div class="ambin">' +
-      '<div class="grid"><label class="f">Altura padrão do chão, em mm (pés ou rodapé de todos os móveis)<input type="number" inputmode="numeric" step="1" min="0" max="300" data-a="alturaBase" value="' + p.alturaBase + '"></label></div>' +
+      '<div class="grid col1"><label class="f">Altura padrão do chão, em mm (pés ou rodapé de todos os móveis)<input type="number" inputmode="numeric" step="1" min="0" max="300" data-a="alturaBase" value="' + p.alturaBase + '"></label></div>' +
       '<label class="ck"><input type="checkbox" data-a="on"' + (a.on ? ' checked' : '') + '> Mostrar o ambiente (paredes e piso)</label>';
     if (a.on) {
-      h += '<div class="grid" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
+      h += '<div class="grid col1" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
         '<div class="bar"><label class="ck"><input type="checkbox" data-a="esq"' + (a.esq ? ' checked' : '') + '> Parede à esquerda</label>' +
         '<label class="ck"><input type="checkbox" data-a="dir"' + (a.dir ? ' checked' : '') + '> Parede à direita</label></div>' +
         '<div class="grid"><label class="f">Cor da parede<select data-a="parede">' + opts(PAREDES, a.parede) + '</select></label>' +
@@ -299,7 +299,7 @@
         '<h3>Janelas e portas na parede do fundo</h3>';
       a.ab.forEach(function (ab, i) {
         function ff(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + FLIM[k][0] + '" max="' + FLIM[k][1] + '" data-f="' + k + '" data-i="' + i + '" value="' + ab[k] + '"></label>'; }
-        h += '<div class="abx"><b>' + (ab.tipo === 'porta' ? 'Porta' : 'Janela') + ' ' + (i + 1) + '</b><div class="grid">' + ff('x', 'Distância da parede esquerda (mm)') + ff('w', 'Largura (mm)') + ff('h', 'Altura (mm)') + ff('y', ab.tipo === 'porta' ? 'Altura do chão (mm)' : 'Peitoril: altura do chão (mm)') + '</div>' +
+        h += '<div class="abx"><b>' + (ab.tipo === 'porta' ? 'Porta' : 'Janela') + ' ' + (i + 1) + '</b><div class="grid col1">' + ff('x', 'Distância da parede esquerda (mm)') + ff('w', 'Largura (mm)') + ff('h', 'Altura (mm)') + ff('y', ab.tipo === 'porta' ? 'Altura do chão (mm)' : 'Peitoril: altura do chão (mm)') + '</div>' +
           '<button class="btn del sm" data-act="ab-del" data-id="' + i + '">Remover</button></div>';
       });
       h += '<div class="bar"><button class="btn sec sm" data-act="ab-add" data-t="janela">+ Janela</button><button class="btn sec sm" data-act="ab-add" data-t="porta">+ Porta</button></div>' +
