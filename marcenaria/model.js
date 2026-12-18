@@ -87,6 +87,7 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'auto', tampDir: 'auto',      // 'sem', 'auto', 'chapa', 'sarrafo'
+      fechRecuo: 0,
       fechTeto: (tipo === 'aereo' || tipo === 'cantoAereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       lock: false,                         // posição travada (cadeado)
       tampTopo: 'auto', tampBase: 'sem',    // idem, para cima e para baixo
@@ -322,8 +323,56 @@
     var fechH = 0, vao = (walls.teto || 0) - (m.y + H);
     if (m.fechTeto === 'auto' && vao > 5) {
       fechH = Math.round(vao);
-      var fp = add('Fechamento até o teto', 'fechamento', W, fechH, W, fechH, T, 0, H + fechH / 2, D / 2 - T / 2);
+      var rc = Math.max(0, Math.min(m.fechRecuo || 0, D - 100));        // recuo do roda-teto, da frente do móvel para trás
+      var fp = add('Fechamento até o teto', 'fechamento', W, fechH, W, fechH, T, 0, H + fechH / 2, D / 2 - rc - T / 2);
       fp.fita = W;
+      // laterais do fechamento: contornam o conjunto (lado exposto: até a parede; vizinho de outra profundidade: degrau)
+      var ceil = walls.teto || 0, topA = m.y + H, rcOf = function (o) { return Math.max(0, Math.min(o.fechRecuo || 0, MC.prof(o) - 100)); };
+      ['esq', 'dir'].forEach(function (sd) {
+        var wall = sd === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
+        if (wall) return;
+        var nb = null;
+        all.forEach(function (o) {
+          if (o.id === m.id || nb) return;
+          if (!(o.y < m.y + m.H && o.y + o.H > m.y)) return;
+          if (sd === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20) nb = o;
+        });
+        var len, zc, hh;
+        var xs = (sd === 'esq' ? -1 : 1) * (W / 2 - T / 2);
+        if (!nb || !(nb.fechTeto === 'auto' && ceil - (nb.y + nb.H) > 5)) {
+          hh = ceil - Math.max(topA, nb ? nb.y + nb.H : 0);                      // lado exposto, vai até a parede
+          len = D - rc - T; zc = -(rc + T) / 2;
+        } else {
+          var Dn = MC.prof(nb), rn = rcOf(nb);
+          if (Dn >= D - 5) return;                                              // o vizinho mais fundo faz o degrau
+          hh = ceil - Math.max(topA, nb.y + nb.H);
+          return;
+        }
+        if (hh > 5 && len > 5) {
+          var rt = add('Fechamento até o teto (lateral ' + (sd === 'esq' ? 'esquerda' : 'direita') + ')', 'fechamento', len, hh, T, hh, len, xs, ceil - m.y - hh / 2, zc);
+          rt.fita = len;
+        }
+      });
+      // degrau: este módulo é mais fundo que o vizinho que também tem fechamento
+      ['esq', 'dir'].forEach(function (sd) {
+        var wall = sd === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
+        if (wall) return;
+        var nb = null;
+        all.forEach(function (o) {
+          if (o.id === m.id || nb) return;
+          if (!(o.y < m.y + m.H && o.y + o.H > m.y)) return;
+          if (sd === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20) nb = o;
+        });
+        if (!nb || !(nb.fechTeto === 'auto' && ceil - (nb.y + nb.H) > 5)) return;
+        var Dn = MC.prof(nb), rn = rcOf(nb);
+        if (D <= Dn + 5) return;
+        var z0 = (Dn - rn), z1 = D - rc - T, len2 = z1 - z0;
+        var hh2 = ceil - Math.max(topA, nb.y + nb.H);
+        if (hh2 > 5 && len2 > 5) {
+          var rs = add('Fechamento até o teto (degrau ' + (sd === 'esq' ? 'esquerdo' : 'direito') + ')', 'fechamento', len2, hh2, T, hh2, len2, (sd === 'esq' ? -1 : 1) * (W / 2 - T / 2), ceil - m.y - hh2 / 2, (z0 + z1) / 2 - D / 2);
+          rs.fita = len2;
+        }
+      });
     }
 
     // pés ou rodapé

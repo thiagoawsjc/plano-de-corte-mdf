@@ -6,7 +6,7 @@
   var selMod = null, D = null, screen = 'clientes', prevImg = '';
   var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000] };
+  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200] };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -215,6 +215,7 @@
       '<label class="f">Embaixo<select data-k="tampBase">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampBase) + '</select><span class="help" id="tampB"></span></label></div>' +
       '<p class="help">Automático: nas laterais, chapa inteira se o lado ficar exposto e sarrafo se encostar na parede ou em outro módulo. Em cima, sempre sarrafo. Os tampões ficam dentro das medidas totais do módulo (o corpo fica menor).</p>' +
       '<h3>Fechamento até o teto</h3><label class="f">Faixa entre o módulo e o teto<select data-k="fechTeto">' + opts([['sem', 'Sem fechamento'], ['auto', 'Automático (cola no teto)']], m.fechTeto) + '</select><span class="help" id="fechT"></span></label>' +
+      '<div class="grid col1">' + numF('fechRecuo', 'Recuo do roda-teto: da frente do móvel para trás (mm)', m) + '</div><p class="help">O fechamento contorna o conjunto: lateral exposta vai até a parede e, onde um módulo é mais fundo que o vizinho, ele faz o degrau.</p>' +
       '<h3>Acabamento das frentes</h3><div class="sw">' + MC.FINISHES.map(function (fi) {
         return '<button data-act="acab" data-v="' + fi.id + '" class="' + (fi.id === m.acab ? 'on' : '') + '" aria-pressed="' + (fi.id === m.acab) + '"><i style="background:linear-gradient(90deg,' + fi.cor + ',' + fi.veio + ' 50%,' + fi.cor + ')"></i>' + fi.nome + '</button>';
       }).join('') + '</div>' +
@@ -569,7 +570,7 @@
   $('#btnDims').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Cotas: ligadas' : 'Cotas: desligadas';
+    this.textContent = on ? 'Cotas de distância: ligadas' : 'Cotas de distância: desligadas';
     V.setDims(on);
   });
   var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;

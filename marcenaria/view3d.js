@@ -116,6 +116,7 @@
     ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'mousedown', 'contextmenu'].forEach(function (ev) { b.addEventListener(ev, function (e) { e.stopPropagation(); }); });
     b.addEventListener('click', function (e) {
       e.stopPropagation();
+      if (def.act === 'none') return;
       if (def.act === 'lock') { if (cb.lock) cb.lock(def.id); return; }
       editLabel(b, text, def);
     });
@@ -171,8 +172,11 @@
     if (own) dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm', { act: 'size', id: m.id, k: 'W' });
     if (own) dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
     if (own) dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), MC.prof(m) + ' mm', { act: 'size', id: m.id, k: MC.isCanto(m) ? 'W2' : 'D' });
-    if (m.x > 5) dimLine(g, new THREE.Vector3(-w / 2 - m.x * S, h * 0.25, d / 2), new THREE.Vector3(-w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
-    if (m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
+    var dist = dimsOn;
+    var viz = mods.some(function (q) { return q.id !== m.id && q.x + q.W <= m.x + 20 && q.y < m.y + m.H && q.y + q.H > m.y; });   // já tem vizinho à esquerda: a distância dele é a cota entre módulos
+    if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-w / 2 - m.x * S, h * 0.25, d / 2), new THREE.Vector3(-w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
+    if (dist && m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
+    if (dist && room && room.H - (m.y + m.H) > 5) dimLine(g, new THREE.Vector3(w / 4, h, d / 2), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, d / 2), Math.round(room.H - m.y - m.H) + ' mm', { act: 'none' });
     if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
   }
   var gapGroup = null;
@@ -243,7 +247,7 @@
           pv.rotation.y = -hs * 1.75; pv.add(mesh); g.add(pv);
         } else g.add(mesh);
       });
-      if (dimsOn) addDims(g, m);
+      addDims(g, m);
       if (selected) {
         var bb = new THREE.Box3().setFromObject(g), sz = new THREE.Vector3(), ct = new THREE.Vector3();
         bb.getSize(sz); bb.getCenter(ct);
@@ -464,7 +468,7 @@
     var cw = el.clientWidth, chh = el.clientHeight, pr = renderer.getPixelRatio();
     try {
       cam.th = 0.5; cam.ph = 1.3; fit(); cam.dist *= 1.05;
-      grid.visible = false; dimSprites.forEach(function (sp) { sp.visible = dimsOn; });
+      grid.visible = false; dimSprites.forEach(function (sp) { sp.visible = true; });
       renderer.setPixelRatio(1); renderer.setSize(w, h, false);
       renderer.setClearColor(0xffffff, 1);
       camera.aspect = w / h; camera.updateProjectionMatrix();
