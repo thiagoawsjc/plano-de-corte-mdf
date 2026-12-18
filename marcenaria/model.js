@@ -97,22 +97,23 @@
   };
 
   /* ---------- tamponamento: chapa inteira se exposto, sarrafo se encosta ---------- */
+  /* o que cobre o lado de um módulo: 'wall' (parede), 'full' (vizinho de mesma altura ou maior e tão fundo quanto ele) ou 'open' (algum pedaço fica à vista) */
+  MC.sideCover = function (m, side, all, walls) {
+    var wall = side === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
+    if (wall) return 'wall';
+    var full = all.some(function (o) {
+      if (o.id === m.id) return false;
+      var hit = side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
+      return hit && o.y <= m.y + 5 && o.y + o.H >= m.y + m.H - 5 && MC.prof(o) >= MC.prof(m) - 5;
+    });
+    return full ? 'full' : 'open';
+  };
   function resolveTamp(mode, m, side, all, walls) {
     if (!mode || mode === 'sem') return null;
     if (mode === 'chapa' || mode === 'sarrafo') return mode;
-    var wall = side === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
-    var shallow = false;   // vizinho encostado que é mais raso: sobra uma parte do lado do módulo à mostra
-    var nb = all.some(function (o) {
-      if (o.id === m.id) return false;
-      var yOver = o.y < m.y + m.H && o.y + o.H > m.y;
-      if (!yOver) return false;
-      var hit = side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
-      if (hit && MC.prof(o) < MC.prof(m) - 5) shallow = true;
-      return hit;
-    });
-    if (shallow && !wall) return 'chapa';
-    if (m.tipo === 'aereo' && (wall || nb)) return null;   // aéreo: só tampa o lado se ele estiver à vista   // módulo mais fundo encostado num mais raso: chapa inteira, não sarrafo
-    return (wall || nb) ? 'sarrafo' : 'chapa';
+    var cv = MC.sideCover(m, side, all, walls);
+    if (m.tipo === 'aereo') return cv === 'open' ? 'chapa' : null;   // aéreo: só tampa o lado se ele estiver à vista
+    return cv === 'open' ? 'chapa' : 'sarrafo';                      // à vista (inclusive o pedaço acima de um vizinho mais baixo ou mais raso): chapa inteira
   }
   /* walls: { esq: há parede à esquerda (em x = 0), dir: posição x da parede da direita, 0 se não houver } */
   function resolveTampV(mode, m, side, all, walls) {
@@ -378,13 +379,7 @@
     if (m.tipo === 'aereo' && tT) {
       var yt = H - T / 2;
       [['esq', -1, 'esquerdo'], ['dir', 1, 'direito']].forEach(function (sd) {
-        var wl = sd[1] < 0 ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
-        var nb2 = all.some(function (o) {
-          if (o.id === m.id) return false;
-          if (!(o.y < m.y + m.H && o.y + o.H > m.y)) return false;
-          return sd[1] < 0 ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
-        });
-        if (wl || nb2) return;
+        if (MC.sideCover(m, sd[0], all, walls) !== 'open') return;
         var ln = D + sob2 - LG;
         if (ln > 20) { var sq = add('Tamponamento superior (sarrafo lateral ' + sd[2] + ')', 'tampon', LG, ln, LG, T, ln, sd[1] * (W / 2 - LG / 2), yt, (sob2 - LG) / 2); sq.fita = ln; }
       });
