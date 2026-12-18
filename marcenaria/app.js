@@ -191,6 +191,7 @@
     var m = curMod(), f = $('#modForm');
     if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
     f.innerHTML = '<h2>Módulo selecionado</h2>' +
+      '<div class="bar"><button class="btn sec sm" data-act="sec-min">Minimizar tudo</button><button class="btn sec sm" data-act="sec-max">Abrir tudo</button></div>' +
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
       '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
       '<h3>Posição na parede</h3><div class="grid col1">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
@@ -246,6 +247,12 @@
   document.addEventListener('toggle', function (e) {
     var d = e.target; if (d && d.classList && d.classList.contains('mdet')) closed[d.getAttribute('data-key')] = !d.open;
   }, true);
+  document.addEventListener('click', function (e) {
+    var sb = e.target.closest('[data-act="sec-min"],[data-act="sec-max"]'); if (!sb) return;
+    var mn = sb.getAttribute('data-act') === 'sec-min';
+    closed.__all = false;
+    Array.prototype.forEach.call(document.querySelectorAll('#modForm details.mdet'), function (d) { closed[d.getAttribute('data-key')] = mn; d.open = !mn; });
+  });
   document.addEventListener('click', function (e) {
     var h = e.target.closest('#modForm h2.mintog'); if (!h) return;
     closed.__all = !closed.__all; renderForm();
