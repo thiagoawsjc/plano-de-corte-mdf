@@ -79,7 +79,7 @@
   /* ---------- materiais por tipo de peça ---------- */
   function matFor(pc, m, selected) {
     var mat;
-    if (pc.type === 'frente' || pc.type === 'tampon') {
+    if (pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento') {
       var f = MC.finish(m.acab);
       mat = f.madeira ? new THREE.MeshStandardMaterial({ map: woodTex(f), roughness: 0.7, metalness: 0.02 })
         : new THREE.MeshStandardMaterial({ color: f.cor, roughness: 0.7 });
@@ -223,7 +223,7 @@
       var selected = m.id === sel;
       info.pieces.forEach(function (pc) {
         var geo = new THREE.BoxGeometry(pc.sx * S, pc.sy * S, pc.sz * S);
-        if (pc.type === 'frente' || pc.type === 'tampon') scaleUV(geo, pc.sx, pc.sy, pc.sz, 1000);
+        if (pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento') scaleUV(geo, pc.sx, pc.sy, pc.sz, 1000);
         var mesh = new THREE.Mesh(geo, matFor(pc, m, selected));
         mesh.position.set(pc.x * S, pc.y * S, pc.z * S);
         mesh.userData.mod = m.id;

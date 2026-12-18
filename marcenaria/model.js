@@ -82,7 +82,9 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'auto', tampDir: 'auto',      // 'sem', 'auto', 'chapa', 'sarrafo'
+      fechTeto: (tipo === 'aereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       lock: false,                         // posição travada (cadeado)
+      fechTeto: (tipo === 'aereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       tampTopo: 'auto', tampBase: 'sem',    // idem, para cima e para baixo
       puxPorta: tipo === 'aereo' ? 'gola' : 'alca',
       puxGaveta: 'alca'
@@ -243,6 +245,13 @@
       }
     }
     tampH(tT, true); tampH(tB, false);
+    // fechamento até o teto: faixa da altura do vão, colada no teto, na frente do módulo
+    var fechH = 0, vao = (walls.teto || 0) - (m.y + H);
+    if (m.fechTeto === 'auto' && vao > 5) {
+      fechH = Math.round(vao);
+      var fp = add('Fechamento até o teto', 'fechamento', W, fechH, W, fechH, T, 0, H + fechH / 2, D / 2 - T / 2);
+      fp.fita = W;
+    }
 
     // pés ou rodapé
     var pes = 0;
@@ -257,7 +266,7 @@
     }
 
     var anyDrawerJoints = drawers;
-    return { pieces: out, Wc: Wc, dx: dx, hb: hb0, Hc: Hc, backExtra: backExtra, tE: tE, tD: tD, tT: tT, tB: tB, joints: joints, drawerJoints: anyDrawerJoints, pes: pes };
+    return { pieces: out, Wc: Wc, dx: dx, hb: hb0, Hc: Hc, backExtra: backExtra, tE: tE, tD: tD, tT: tT, tB: tB, fechH: fechH, joints: joints, drawerJoints: anyDrawerJoints, pes: pes };
   };
 
   /* ---------- plano de corte: prateleiras de corte com giro de 90° ---------- */
@@ -338,7 +347,7 @@
     var acab = {}; mods.forEach(function (m) { acab[m.id] = m.acab; });
     var by = {}, order = [];
     all.filter(function (x) { return x.mat === '15'; }).forEach(function (pc) {
-      var fin = MC.finish(acab[pc.modId]), ext = pc.type === 'frente' || pc.type === 'tampon';
+      var fin = MC.finish(acab[pc.modId]), ext = pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento';
       var white = !ext || fin.id === 'branco', key = white ? 'branco' : 'cor:' + fin.id;
       if (!by[key]) {
         by[key] = { key: key, fin: fin.id, list: [], nome: white ? 'MDF 15 mm branco (parte interna)' : 'MDF 15 mm ' + fin.nome + ' (frentes e tamponamentos)', cor: white ? '#f2f0ea' : fin.cor };

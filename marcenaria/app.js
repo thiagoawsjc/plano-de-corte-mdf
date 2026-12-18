@@ -211,6 +211,7 @@
       '<label class="f">Em cima<select data-k="tampTopo">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampTopo) + '</select><span class="help" id="tampT"></span></label>' +
       '<label class="f">Embaixo<select data-k="tampBase">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampBase) + '</select><span class="help" id="tampB"></span></label></div>' +
       '<p class="help">Automático: nas laterais, chapa inteira se o lado ficar exposto e sarrafo se encostar na parede ou em outro módulo. Em cima, sempre sarrafo. Os tampões ficam dentro das medidas totais do módulo (o corpo fica menor).</p>' +
+      '<h3>Fechamento até o teto</h3><label class="f">Faixa entre o módulo e o teto<select data-k="fechTeto">' + opts([['sem', 'Sem fechamento'], ['auto', 'Automático (cola no teto)']], m.fechTeto) + '</select><span class="help" id="fechT"></span></label>' +
       '<h3>Acabamento das frentes</h3><div class="sw">' + MC.FINISHES.map(function (fi) {
         return '<button data-act="acab" data-v="' + fi.id + '" class="' + (fi.id === m.acab ? 'on' : '') + '" aria-pressed="' + (fi.id === m.acab) + '"><i style="background:linear-gradient(90deg,' + fi.cor + ',' + fi.veio + ' 50%,' + fi.cor + ')"></i>' + fi.nome + '</button>';
       }).join('') + '</div>' +
@@ -253,6 +254,7 @@
     var e = $('#tampE'), d = $('#tampD'), tt = $('#tampT'), tb = $('#tampB');
     if (e) e.textContent = t(inf.tE, m.tampEsq); if (d) d.textContent = t(inf.tD, m.tampDir);
     function tv(v, mode, topo) { if (topo && v === 'sarrafo' && mode === 'auto') return 'Parte de cima: sarrafo'; return v === 'chapa' ? (mode === 'auto' ? 'Fica à vista: chapa inteira' : 'Chapa inteira') : v === 'sarrafo' ? (mode === 'auto' ? (topo ? 'Encosta no teto ou em outro módulo: sarrafo' : 'Encosta no chão ou em outro módulo: sarrafo') : 'Sarrafo de 60 mm') : ''; }
+    var fh = $('#fechT'); if (fh) fh.textContent = m.fechTeto !== 'auto' ? '' : inf.fechH > 0 ? 'Faixa de ' + inf.fechH + ' mm de altura, colada no teto (cor das frentes)' : 'Sem vão até o teto. Ligue o ambiente e informe o pé-direito para calcular.';
     if (tt) tt.textContent = tv(inf.tT, m.tampTopo, true); if (tb) tb.textContent = tv(inf.tB, m.tampBase, false);
   }
   function after(rerenderForm) {
