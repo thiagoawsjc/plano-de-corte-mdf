@@ -110,7 +110,8 @@
       if (hit && MC.prof(o) < MC.prof(m) - 5) shallow = true;
       return hit;
     });
-    if (shallow && !wall) return 'chapa';   // módulo mais fundo encostado num mais raso: chapa inteira, não sarrafo
+    if (shallow && !wall) return 'chapa';
+    if (m.tipo === 'aereo' && (wall || nb)) return null;   // aéreo: só tampa o lado se ele estiver à vista   // módulo mais fundo encostado num mais raso: chapa inteira, não sarrafo
     return (wall || nb) ? 'sarrafo' : 'chapa';
   }
   /* walls: { esq: há parede à esquerda (em x = 0), dir: posição x da parede da direita, 0 se não houver } */
@@ -373,6 +374,21 @@
       }
     }
     tampH(tT, true); tampH(tB, false);
+    // aéreo: o tamponamento de cima leva sarrafos também nas laterais que ficam à vista (a que encosta em parede ou módulo não leva)
+    if (m.tipo === 'aereo' && tT) {
+      var yt = H - T / 2;
+      [['esq', -1, 'esquerdo'], ['dir', 1, 'direito']].forEach(function (sd) {
+        var wl = sd[1] < 0 ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
+        var nb2 = all.some(function (o) {
+          if (o.id === m.id) return false;
+          if (!(o.y < m.y + m.H && o.y + o.H > m.y)) return false;
+          return sd[1] < 0 ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
+        });
+        if (wl || nb2) return;
+        var ln = D + sob2 - LG;
+        if (ln > 20) { var sq = add('Tamponamento superior (sarrafo lateral ' + sd[2] + ')', 'tampon', LG, ln, LG, T, ln, sd[1] * (W / 2 - LG / 2), yt, (sob2 - LG) / 2); sq.fita = ln; }
+      });
+    }
     // fechamento até o teto: faixa da altura do vão, colada no teto, na frente do módulo
     var fechH = 0, vao = (walls.teto || 0) - (m.y + H);
     if (m.fechTeto === 'auto' && vao > 5) {
