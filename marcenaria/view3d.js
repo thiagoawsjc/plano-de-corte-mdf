@@ -180,15 +180,15 @@
     if (own) dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm', { act: 'size', id: m.id, k: 'W' });
     if (own) dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
     if (own) dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), MC.prof(m) + ' mm', { act: 'size', id: m.id, k: MC.isCanto(m) ? 'W2' : 'D' });
-    var dist = dimsOn;
+    var dist = dimsOn, zw = -(d / 2 + ((infos[m.id] || {}).backExtra || 0) * S) + 0.05;   // cotas de distância ficam na parede, não na frente do móvel
     var viz = mods.some(function (q) { return q.id !== m.id && sameWall(q, m) && q.x + q.W <= m.x + 20 && q.y < m.y + m.H && q.y + q.H > m.y; });   // já tem vizinho à esquerda: a distância dele é a cota entre módulos
     var sd = parOf(m) === 'esq' ? -1 : 1;   // na parede esquerda o fundo do ambiente fica à direita do módulo
-    if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-sd * (w / 2 + m.x * S), h * 0.25, d / 2), new THREE.Vector3(-sd * w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
-    if (dist && m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
+    if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-sd * (w / 2 + m.x * S), h * 0.25, zw), new THREE.Vector3(-sd * w / 2, h * 0.25, zw), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
+    if (dist && m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, zw), new THREE.Vector3(-w / 4, 0, zw), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
     var nr = mods.some(function (q) { return q.id !== m.id && sameWall(q, m) && q.x >= m.x + m.W - 20 && q.y < m.y + m.H && q.y + q.H > m.y; });
     var wl = room ? (parOf(m) === 'fundo' ? room.W : room.D) : 0;
-    if (dist && room && !nr && wl - (m.x + m.W) > -1) dimLine(g, new THREE.Vector3(sd * w / 2, h * 0.4, d / 2), new THREE.Vector3(sd * (w / 2 + (wl - m.x - m.W) * S), h * 0.4, d / 2), Math.round(wl - m.x - m.W) + ' mm', { act: 'wallR', id: m.id });
-    if (dist && room && room.H - (m.y + m.H) > -1) dimLine(g, new THREE.Vector3(w / 4, h, d / 2), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, d / 2), Math.round(room.H - m.y - m.H) + ' mm', { act: 'ceil', id: m.id });
+    if (dist && room && !nr && wl - (m.x + m.W) > -1) dimLine(g, new THREE.Vector3(sd * w / 2, h * 0.4, zw), new THREE.Vector3(sd * (w / 2 + (wl - m.x - m.W) * S), h * 0.4, zw), Math.round(wl - m.x - m.W) + ' mm', { act: 'wallR', id: m.id });
+    if (dist && room && room.H - (m.y + m.H) > -1) dimLine(g, new THREE.Vector3(w / 4, h, zw), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, zw), Math.round(room.H - m.y - m.H) + ' mm', { act: 'ceil', id: m.id });
     if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
   }
   var gapGroup = null;
@@ -212,8 +212,8 @@
           if (gh > 5 && gh < 3000 && (!bestH || gh < bestH.g)) bestH = { g: gh, b: b, y: (oy0 + oy1) / 2 };
         }
       });
-      if (best) { var z = Math.max(zf(a), zf(best.b)); dimLine(gapGroup, W3(par, best.x * S, (a.y + a.H) * S, z), W3(par, best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm', { act: 'gap', axis: 'y', a: a.id, b: best.b.id }); }
-      if (bestH) { var z2 = Math.max(zf(a), zf(bestH.b)); dimLine(gapGroup, W3(par, (a.x + a.W) * S, bestH.y * S, z2), W3(par, bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm', { act: 'gap', axis: 'x', a: a.id, b: bestH.b.id }); }
+      if (best) { var z = 0.05; dimLine(gapGroup, W3(par, best.x * S, (a.y + a.H) * S, z), W3(par, best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm', { act: 'gap', axis: 'y', a: a.id, b: best.b.id }); }
+      if (bestH) { var z2 = 0.05; dimLine(gapGroup, W3(par, (a.x + a.W) * S, bestH.y * S, z2), W3(par, bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm', { act: 'gap', axis: 'x', a: a.id, b: bestH.b.id }); }
     });
     scene.add(gapGroup);
   }
