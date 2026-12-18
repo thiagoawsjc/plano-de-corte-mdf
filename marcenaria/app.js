@@ -29,6 +29,7 @@
     S.del = S.del || {};
     S.projetos.forEach(function (p) {
       p.amb = Object.assign(ambDef(), p.amb || {}); p.amb.ab = p.amb.ab || [];
+      if (!(p.alturaBase >= 0)) p.alturaBase = 150;
       var d = clone(MC.DEFAULT_CFG); p.cfg = Object.assign(d, p.cfg || {}); p.cfg.fix = Object.assign(clone(MC.DEFAULT_CFG.fix), (p.cfg && p.cfg.fix) || {});
       p.modulos = p.modulos || [];
       p.modulos.forEach(function (m) { var b = MC.novoModulo(m.tipo || 'balcao', 0, 0, m.id); Object.keys(b).forEach(function (k) { if (m[k] == null) m[k] = b[k]; }); });
@@ -66,6 +67,7 @@
   function derive() {
     var p = proj(); D = null; if (!p) return;
     var infos = {}, all = [], walls = wallsOf(p);
+    p.modulos.forEach(function (m) { if (m.base !== 'nenhum') m.hb = p.alturaBase; });
     p.modulos.forEach(function (m, mi) {
       var inf = MC.buildPieces(m, p.modulos, walls); infos[m.id] = inf;
       inf.pieces.forEach(function (pc) { pc.mi = mi; all.push(pc); });
@@ -144,7 +146,7 @@
     save(); toast('Cliente salvo'); renderClientes(); renderCtx();
   }
   function projNew(nome, clienteId) {
-    var p = { id: uid(), clienteId: clienteId, nome: nome, modulos: [], cfg: clone(MC.DEFAULT_CFG), paredeDir: 0, num: S.seq++, criado: new Date().toISOString(), upd: Date.now(), amb: ambDef() };
+    var p = { id: uid(), clienteId: clienteId, nome: nome, modulos: [], cfg: clone(MC.DEFAULT_CFG), paredeDir: 0, alturaBase: 150, num: S.seq++, criado: new Date().toISOString(), upd: Date.now(), amb: ambDef() };
     var last = S.projetos[S.projetos.length - 1]; if (last) { p.cfg.empresa = last.cfg.empresa; p.cfg.margem = last.cfg.margem; }
     S.projetos.push(p); S.sel.p = p.id; selMod = null; save(); return p;
   }
@@ -194,7 +196,7 @@
       '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
       '<label class="f">Fixação<select data-k="fixacao">' + opts([['confirmat', 'Parafuso (aparece na lateral)'], ['minifix', 'Parafuso escondido (com tambor e pino)'], ['cavilha', 'Pino de madeira e cola']], m.fixacao) + '</select></label>' +
       '<label class="f">Base<select data-k="base">' + opts([['pes', 'Pés reguláveis'], ['rodape', 'Rodapé'], ['nenhum', 'Sem base']], m.base) + '</select></label>' +
-      (m.base !== 'nenhum' ? numF('hb', 'Altura da base (mm)', m) : '') + '</div>' +
+      (m.base !== 'nenhum' ? '<div class="f">Altura do chão<b style="font:600 15px var(--font);padding:10px 0">' + proj().alturaBase + ' mm (padrão do projeto)</b></div>' : '') + '</div>' +
       '<p class="help">Laterais por fora: as laterais vão do chão ao topo e a base fica entre elas. Base e tampo por fora: a base e o tampo cobrem a largura toda e as laterais ficam entre eles.</p>' +
       '<div class="bar"><label class="ck"><input type="checkbox" data-k="fundo"' + (m.fundo ? ' checked' : '') + '> Com fundo (MDF 6 mm)</label>' +
       '<label class="f" style="min-width:200px">Tipo de fundo<select data-k="fundoTipo"' + (m.fundo ? '' : ' disabled') + '>' + opts([['sobreposto', 'Sobreposto (aplicado atrás)'], ['embutido', 'Embutido (no rasgo)']], m.fundoTipo) + '</select></label></div>' +
@@ -254,6 +256,7 @@
     var a = p.amb;
     function nf(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + ALIM[k][0] + '" max="' + ALIM[k][1] + '" data-a="' + k + '" value="' + a[k] + '"></label>'; }
     var h = '<summary>Ambiente: piso, paredes, janelas e portas</summary><div class="ambin">' +
+      '<div class="grid"><label class="f">Altura padrão do chão, em mm (pés ou rodapé de todos os móveis)<input type="number" inputmode="numeric" step="1" min="0" max="300" data-a="alturaBase" value="' + p.alturaBase + '"></label></div>' +
       '<label class="ck"><input type="checkbox" data-a="on"' + (a.on ? ' checked' : '') + '> Mostrar o ambiente (paredes e piso)</label>';
     if (a.on) {
       h += '<div class="grid" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
@@ -275,6 +278,11 @@
   function ambAfter(re) { touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt(); if (re) renderAmb(); }
   function ambSet(t, isChange) {
     var p = proj(), a = p.amb, k = t.getAttribute('data-a');
+    if (k === 'alturaBase') {
+      var hv = parseFloat(t.value); if (isNaN(hv)) return;
+      if (hv < 0 || hv > 300) { if (!isChange) return; hv = Math.max(0, Math.min(300, hv)); t.value = hv; }
+      p.alturaBase = Math.round(hv); ambAfter(false); renderForm(); return;
+    }
     if (t.type === 'checkbox') { a[k] = t.checked; ambAfter(true); return; }
     if (ALIM[k]) {
       var v = parseFloat(t.value); if (isNaN(v)) return;
