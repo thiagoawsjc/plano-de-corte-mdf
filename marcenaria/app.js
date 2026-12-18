@@ -181,7 +181,7 @@
   function pickers(m, kind, key) {
     var cur = m[key];
     return '<div class="picks">' + MC.PUXADORES.map(function (pu) {
-      return '<button class="pick' + (pu.id === cur ? ' on' : '') + '" data-act="pux" data-k="' + key + '" data-id="' + pu.id + '" aria-pressed="' + (pu.id === cur) + '">' + (PUX_SVG[pu.id] || '') + pu.nome + '</button>';
+      return '<button class="pick' + (pu.id === cur ? ' on' : '') + '" data-act="pux" data-k="' + key + '" data-id="' + pu.id + '" aria-pressed="' + (pu.id === cur) + '">' + '<span class="pth">' + (PUX_SVG[pu.id] || '') + '</span><span class="ptx"><b>' + pu.nome + '</b><small>' + esc(pu.txt || '') + '</small></span><span class="pok">' + (pu.id === cur ? '✓' : '') + '</span></button>';
     }).join('') + '</div><p class="help">' + esc(MC.puxador(cur).txt) + '</p>';
   }
   function renderForm() {

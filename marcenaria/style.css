@@ -112,3 +112,13 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 #modForm .grid, #ambBox .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #modForm .grid.col1, #ambBox .grid.col1 { grid-template-columns: minmax(0, 1fr); max-width: 420px; }
 @media (max-width: 420px) { #modForm .grid, #ambBox .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.picks { grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 520px; }
+.pick { display: flex; align-items: center; gap: 12px; text-align: left; padding: 6px 10px 6px 6px; }
+.pick .pth { flex: 0 0 72px; }
+.pick .pth svg { height: 52px; }
+.pick .ptx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pick .ptx b { font: 700 14px var(--font); }
+.pick .ptx small { font: 400 12px var(--font); color: var(--muted); }
+.pick .pok { flex: 0 0 auto; font-weight: 700; color: var(--accent); }
+.pick:not(.on) .ptx small { display: none; }
