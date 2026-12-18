@@ -278,7 +278,7 @@
     var p = proj(); if (!p || isNaN(v)) { refresh3D(); return; }
     var ck = MC.cotaKey(def), CL = p.cotaLock || {};
     if (ck && CL[ck]) { toast('Cota travada: toque no cadeadinho dela para destravar'); refresh3D(); return; }
-    var fz = function (id) { return Object.keys(CL).some(function (k) { var q = k.split(':'); return q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; }); };
+    var fz = function (id) { return Object.keys(CL).some(function (k) { var q = k.split(':'); return q[0] === 's' ? false : q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; }); };
     v = Math.round(v);
     if (def.act === 'size') {
       var m = byId(def.id); if (!m) return;
@@ -329,6 +329,8 @@
   function setField(m, k, raw, isChange) {
     var el = $('#modForm [data-k="' + k + '"]');
     if (LIM[k]) {
+      var CLs = (proj() || {}).cotaLock || {};
+      if (CLs['s:' + m.id + ':' + k]) { if (isChange) { toast('Essa medida está travada pelo cadeadinho da cota'); if (el) el.value = m[k]; } return; }
       var v = parseFloat(raw);
       if (isNaN(v)) return;
       if (v < LIM[k][0] || v > LIM[k][1]) { if (!isChange) return; v = Math.max(LIM[k][0], Math.min(LIM[k][1], v)); if (el) el.value = v; }
@@ -633,7 +635,7 @@
     wall: setWall,
     cotaLocked: function (k) { var p = proj(); return !!(p && p.cotaLock && p.cotaLock[k]); },
     cotaLock: function (k) { var p = proj(); if (!p) return; p.cotaLock = p.cotaLock || {}; if (p.cotaLock[k]) delete p.cotaLock[k]; else p.cotaLock[k] = true; touchP(); save(); refresh3D(); },
-    frozen: function (id) { var p = proj(); return !!(p && p.cotaLock && Object.keys(p.cotaLock).some(function (k) { var q = k.split(':'); return q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; })); },
+    frozen: function (id) { var p = proj(); return !!(p && p.cotaLock && Object.keys(p.cotaLock).some(function (k) { var q = k.split(':'); return q[0] === 's' ? false : q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; })); },
     move: function (id, x, y, fin) {
       var xi = $('#modForm [data-k="x"]'), yi = $('#modForm [data-k="y"]');
       if (id === selMod) { if (xi) xi.value = x; if (yi) yi.value = y; }
