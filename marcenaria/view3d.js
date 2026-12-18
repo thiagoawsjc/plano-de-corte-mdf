@@ -359,6 +359,19 @@
     });
     return { x: Math.max(0, Math.round(bx)), y: Math.max(0, Math.round(by)) };
   }
+  /* impede que o módulo atravesse outro: anda um eixo por vez e para encostado no que estiver na frente */
+  function collide(m, nx, ny, ox, oy) {
+    var others = mods.filter(function (o) { return o.id !== m.id; }), E = 0.5;
+    var x = nx, y = oy;
+    function yHit(o, yy) { return o.y < yy + m.H - E && o.y + o.H > yy + E; }
+    function xHit(o, xx) { return o.x < xx + m.W - E && o.x + o.W > xx + E; }
+    if (nx > ox) others.forEach(function (o) { if (yHit(o, y) && o.x >= ox + m.W - E && o.x - m.W < x) x = o.x - m.W; });
+    else if (nx < ox) others.forEach(function (o) { if (yHit(o, y) && o.x + o.W <= ox + E && o.x + o.W > x) x = o.x + o.W; });
+    y = ny;
+    if (ny > oy) others.forEach(function (o) { if (xHit(o, x) && o.y >= oy + m.H - E && o.y - m.H < y) y = o.y - m.H; });
+    else if (ny < oy) others.forEach(function (o) { if (xHit(o, x) && o.y + o.H <= oy + E && o.y + o.H > y) y = o.y + o.H; });
+    return { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) };
+  }
   function planeHit(e, m, info) {
     raycaster.setFromCamera(ndc(e), camera);
     var zf = (m.D + info.backExtra) * S;
@@ -409,6 +422,8 @@
       var adx = Math.abs(nx - gesture.x0), ady = Math.abs(ny - gesture.y0);
       if (ady < adx * 0.3) ny = gesture.y0; else if (adx < ady * 0.3) nx = gesture.x0;
       var s = snap(m, nx, ny);
+      s = collide(m, s.x, s.y, gesture.px != null ? gesture.px : gesture.x0, gesture.py != null ? gesture.py : gesture.y0);
+      gesture.px = s.x; gesture.py = s.y;
       m.x = s.x; m.y = s.y; gesture.last = s;
       placeGroup(groups[m.id], m, info);
       if (cb.move) cb.move(m.id, m.x, m.y, false);
