@@ -506,6 +506,12 @@
     this.textContent = on ? 'Cotas: ligadas' : 'Cotas: desligadas';
     V.setDims(on);
   });
+  $('#btnPan').addEventListener('click', function () {
+    var on = this.getAttribute('aria-pressed') !== 'true';
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.textContent = on ? 'Arrastar: deslocar a vista' : 'Arrastar: girar a vista';
+    V.setPan(on);
+  });
   $('#btnMove').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');

@@ -4,7 +4,7 @@
   var MC = window.MC, S = 0.01;
   var V = MC.view = {};
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
-  var moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
+  var panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
   var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
@@ -258,6 +258,7 @@
     cam.tx = (b.x / 2) * S; cam.ty = b.y * S * 0.45; cam.tz = 3;
   }
   V.setDims = function (on) { dimsOn = !!on; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
+  V.setPan = function (on) { panMode = !!on; };
   V.setMove = function (on) { moveOn = !!on; };
   V.resetCamera = function () { userCam = false; cam.th = 0.42; cam.ph = 1.28; fit(); };
 
@@ -313,15 +314,23 @@
   }
   function dist2(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
 
+  function panBy(dx, dy) {
+    var h = el.clientHeight || 400, k = 2 * cam.dist * Math.tan(17 * Math.PI / 180) / h;
+    var r = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), u = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+    userCam = true;
+    cam.tx += (-r.x * dx + u.x * dy) * k; cam.ty += (-r.y * dx + u.y * dy) * k; cam.tz += (-r.z * dx + u.z * dy) * k;
+  }
+  function mid(ids) { return { x: (ptrs[ids[0]].x + ptrs[ids[1]].x) / 2, y: (ptrs[ids[0]].y + ptrs[ids[1]].y) / 2 }; }
   function down(e) {
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     try { el.setPointerCapture(e.pointerId); } catch (x) {}
     var ids = Object.keys(ptrs);
     if (ids.length === 2) {
-      gesture = { type: 'pinch', d0: dist2(ptrs[ids[0]], ptrs[ids[1]]), dist0: cam.dist };
+      gesture = { type: 'pinch', d0: dist2(ptrs[ids[0]], ptrs[ids[1]]), dist0: cam.dist, mid: mid(ids) };
       return;
     }
     if (ids.length > 2) return;
+    if (e.button === 2 || e.button === 1 || e.shiftKey || panMode) { gesture = { type: 'pan' }; e.preventDefault(); return; }
     var hit = pick(e);
     if (moveOn && hit && hit === selId) {
       var m = modById(hit), info = infos[hit], p0 = planeHit(e, m, info);
@@ -338,6 +347,7 @@
     if (gesture.type === 'pinch') {
       var ids = Object.keys(ptrs); if (ids.length < 2) return;
       var d = dist2(ptrs[ids[0]], ptrs[ids[1]]);
+      var mm = mid(ids); if (gesture.mid) panBy(mm.x - gesture.mid.x, mm.y - gesture.mid.y); gesture.mid = mm;
       if (gesture.d0 > 0) { userCam = true; cam.dist = Math.max(3, Math.min(80, gesture.dist0 * gesture.d0 / Math.max(d, 1))); }
     } else if (gesture.type === 'move') {
       var m = modById(gesture.id), info = infos[gesture.id], p1 = planeHit(e, m, info);
@@ -349,6 +359,8 @@
       m.x = s.x; m.y = s.y; gesture.last = s;
       placeGroup(groups[m.id], m, info);
       if (cb.move) cb.move(m.id, m.x, m.y, false);
+    } else if (gesture.type === 'pan') {
+      panBy(ddx, ddy);
     } else if (gesture.type === 'orbit' && p.moved) {
       userCam = true;
       cam.th -= ddx * 0.008; cam.ph = Math.max(0.25, Math.min(1.6, cam.ph - ddy * 0.006));
@@ -410,6 +422,9 @@
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); });
+    el.addEventListener('auxclick', function (e) { e.preventDefault(); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     if (window.ResizeObserver) { ro = new ResizeObserver(V.resize); ro.observe(el); }
     window.addEventListener('resize', V.resize);
     ok = true; V.resize(); requestAnimationFrame(loop);
