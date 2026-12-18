@@ -69,7 +69,7 @@
     var infos = {}, all = [], walls = wallsOf(p);
     p.modulos.forEach(function (m) { if (m.base !== 'nenhum') m.hb = p.alturaBase; });
     p.modulos.forEach(function (m, mi) {
-      var inf = MC.buildPieces(m, p.modulos, walls); infos[m.id] = inf;
+      var cx = MC.wallCtx(m, p.modulos, p.amb.on ? p.amb : null, walls), inf = MC.buildPieces(cx.m, cx.all, cx.walls); infos[m.id] = inf;
       inf.pieces.forEach(function (pc) { pc.mi = mi; all.push(pc); });
     });
     var c = p.cfg;
@@ -82,15 +82,17 @@
     D.budget = MC.calcBudget(p, D);
     for (var i = 0; i < p.modulos.length; i++) for (var j = i + 1; j < p.modulos.length; j++) {
       var a = p.modulos[i], b = p.modulos[j];
-      if (a.x < b.x + b.W && b.x < a.x + a.W && a.y < b.y + b.H && b.y < a.y + a.H) D.over.push([a, b]);
+      if ((a.parede || 'fundo') === (b.parede || 'fundo') && a.x < b.x + b.W && b.x < a.x + a.W && a.y < b.y + b.H && b.y < a.y + a.H) D.over.push([a, b]);
     }
     D.warn = []; D.walls = walls;
     if (p.amb.on) {
       p.modulos.forEach(function (m) {
-        if (m.x + m.W > p.amb.W + 1) D.warn.push(m.nome + ' passa da parede da direita.');
+        var lat = (m.parede || 'fundo') !== 'fundo';
+        if (!lat && m.x + m.W > p.amb.W + 1) D.warn.push(m.nome + ' passa da parede da direita.');
+        if (lat && m.x + m.W > p.amb.D + 1) D.warn.push(m.nome + ' passa da parede da frente do ambiente.');
         if (m.y + m.H > p.amb.H + 1) D.warn.push(m.nome + ' passa do teto.');
-        if (MC.prof(m) > p.amb.D) D.warn.push(m.nome + ' é mais fundo que o ambiente.');
-        p.amb.ab.forEach(function (ab) {
+        if (MC.prof(m) > (lat ? p.amb.W : p.amb.D)) D.warn.push(m.nome + ' é mais fundo que o ambiente.');
+        if (!lat) p.amb.ab.forEach(function (ab) {
           if (m.x < ab.x + ab.w && ab.x < m.x + m.W && m.y < ab.y + ab.h && ab.y < m.y + m.H) D.warn.push(m.nome + ' cobre ' + (ab.tipo === 'porta' ? 'a porta' : 'a janela') + '.');
         });
       });
@@ -194,7 +196,7 @@
       '<div class="bar"><button class="btn sec sm" data-act="sec-min">Minimizar tudo</button><button class="btn sec sm" data-act="sec-max">Abrir tudo</button></div>' +
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
       '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
-      '<h3>Posição na parede</h3><div class="grid col1">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
+      '<h3>Posição na parede</h3><div class="grid col1"><label class="f">Parede de referência (o fundo do módulo encosta nela)<select data-k="parede">' + opts([['fundo', 'Parede do fundo'], ['esq', 'Parede da esquerda'], ['dir', 'Parede da direita']], m.parede || 'fundo') + '</select></label>' + numF('x', (m.parede || 'fundo') === 'fundo' ? 'Distância da parede esquerda (mm)' : 'Distância da parede do fundo (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
       '<label class="ck"><input type="checkbox" data-k="lock"' + (m.lock ? ' checked' : '') + '> Travar a posição (cadeado)</label><p class="help">Travado, este módulo não se move: ao mudar uma cota entre dois módulos, só o que estiver sem cadeado se mexe.</p>' +
       (MC.isCanto(m) ? '<h3>Canto</h3><div class="grid col1">' + numF('W2', 'Lado B: comprimento na parede ao lado (mm)', m) + '<label class="f">Lado em que o canto abre<select data-k="lado">' + opts([['esq', 'Canto na parede da esquerda'], ['dir', 'Canto na parede da direita']], m.lado) + '</select></label></div><p class="help">Largura é o comprimento do lado de frente; o Lado B vai para a frente, em L. Cada lado leva uma porta.</p><h3>Prateleiras</h3><div class="grid col1">' + numF('prateleiras', 'Prateleiras', m) + '</div>'
         : '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>') +
@@ -300,6 +302,28 @@
       mover[ax] = Math.round(nv); after(true); return;
     }
   }
+  var PAR_NOME = { fundo: 'parede do fundo', esq: 'parede da esquerda', dir: 'parede da direita' };
+  function setWall(id, par) {
+    var p = proj(), m = byId(id); if (!p || !m) return;
+    if ((m.parede || 'fundo') === par) { refresh3D(); return; }
+    if (!p.amb.on) { toast('Ligue o ambiente (paredes) para escolher outra parede'); refresh3D(); return; }
+    if ((par === 'esq' && !p.amb.esq) || (par === 'dir' && !p.amb.dir)) { toast('Essa parede não existe: ligue a ' + PAR_NOME[par] + ' no Ambiente'); refresh3D(); return; }
+    if (m.lock) { toast('Módulo travado: destrave o cadeado para mudar de parede'); refresh3D(); return; }
+    var d = 0;
+    if (par === 'esq') p.modulos.forEach(function (o) { if ((o.parede || 'fundo') === 'fundo' && o.x <= 30 && o.id !== m.id) d = Math.max(d, MC.prof(o)); });
+    if (par === 'dir') p.modulos.forEach(function (o) { if ((o.parede || 'fundo') === 'fundo' && o.x + o.W >= p.amb.W - 30 && o.id !== m.id) d = Math.max(d, MC.prof(o)); });
+    m.parede = par;
+    var moved = true, guard = 0;
+    while (moved && guard++ < 50) {
+      moved = false;
+      p.modulos.forEach(function (o) {
+        if (o.id === m.id || (o.parede || 'fundo') !== par) return;
+        if (o.y < m.y + m.H && o.y + o.H > m.y && o.x < d + m.W && o.x + o.W > d) { d = o.x + o.W; moved = true; }
+      });
+    }
+    m.x = Math.round(d);
+    after(true); toast(m.nome + ' agora está na ' + PAR_NOME[par]);
+  }
   function lockMod(id) { var m = byId(id); if (!m) return; m.lock = !m.lock; after(true); }
   function selectMod(id) { selMod = id; refresh3D(); renderChips(); renderForm(); }
   function setField(m, k, raw, isChange) {
@@ -310,7 +334,8 @@
       if (v < LIM[k][0] || v > LIM[k][1]) { if (!isChange) return; v = Math.max(LIM[k][0], Math.min(LIM[k][1], v)); if (el) el.value = v; }
       v = Math.round(v); m[k] = v;
       after(isChange && (k === 'portas' || k === 'gavetas'));
-    } else if (k === 'fundo') { m.fundo = !!raw; after(true); }
+    } else if (k === 'parede') { setWall(m.id, raw); renderForm(); }
+    else if (k === 'fundo') { m.fundo = !!raw; after(true); }
     else if (k === 'base') { m.base = raw; if (raw === 'nenhum') m.hb = 0; else if (!m.hb) m.hb = 100; after(true); }
     else { m[k] = raw; after(false); if (k === 'nome') renderChips(); }
   }
@@ -605,6 +630,7 @@
     select: function (id) { selectMod(id); },
     dim: dimEdit,
     lock: lockMod,
+    wall: setWall,
     cotaLocked: function (k) { var p = proj(); return !!(p && p.cotaLock && p.cotaLock[k]); },
     cotaLock: function (k) { var p = proj(); if (!p) return; p.cotaLock = p.cotaLock || {}; if (p.cotaLock[k]) delete p.cotaLock[k]; else p.cotaLock[k] = true; touchP(); save(); refresh3D(); },
     frozen: function (id) { var p = proj(); return !!(p && p.cotaLock && Object.keys(p.cotaLock).some(function (k) { var q = k.split(':'); return q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; })); },

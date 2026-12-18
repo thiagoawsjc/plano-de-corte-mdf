@@ -4,7 +4,7 @@
   var MC = window.MC, S = 0.01;
   var V = MC.view = {};
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
-  var snapAll = false, doorsMode = 'closed', panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
+  var chord = false, wallMeshes = {}, snapAll = false, doorsMode = 'closed', panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
   var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
@@ -181,8 +181,9 @@
     if (own) dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
     if (own) dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), MC.prof(m) + ' mm', { act: 'size', id: m.id, k: MC.isCanto(m) ? 'W2' : 'D' });
     var dist = dimsOn;
-    var viz = mods.some(function (q) { return q.id !== m.id && q.x + q.W <= m.x + 20 && q.y < m.y + m.H && q.y + q.H > m.y; });   // já tem vizinho à esquerda: a distância dele é a cota entre módulos
-    if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-w / 2 - m.x * S, h * 0.25, d / 2), new THREE.Vector3(-w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
+    var viz = mods.some(function (q) { return q.id !== m.id && sameWall(q, m) && q.x + q.W <= m.x + 20 && q.y < m.y + m.H && q.y + q.H > m.y; });   // já tem vizinho à esquerda: a distância dele é a cota entre módulos
+    var sd = parOf(m) === 'esq' ? -1 : 1;   // na parede esquerda o fundo do ambiente fica à direita do módulo
+    if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-sd * (w / 2 + m.x * S), h * 0.25, d / 2), new THREE.Vector3(-sd * w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
     if (dist && m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
     if (dist && room && room.H - (m.y + m.H) > 5) dimLine(g, new THREE.Vector3(w / 4, h, d / 2), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, d / 2), Math.round(room.H - m.y - m.H) + ' mm', { act: 'none' });
     if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
@@ -194,9 +195,9 @@
     gapGroup = new THREE.Group();
     function zf(m) { var i = infos[m.id]; return ((MC.prof(m) + (i ? i.backExtra : 0)) * S) + 0.05; }
     mods.forEach(function (a) {
-      var best = null, bestH = null;
+      var best = null, bestH = null, par = parOf(a);
       mods.forEach(function (b) {
-        if (a === b) return;
+        if (a === b || !sameWall(a, b)) return;
         var ox0 = Math.max(a.x, b.x), ox1 = Math.min(a.x + a.W, b.x + b.W);
         if (ox1 - ox0 > 50) {
           var gv = b.y - (a.y + a.H);
@@ -208,8 +209,8 @@
           if (gh > 5 && gh < 3000 && (!bestH || gh < bestH.g)) bestH = { g: gh, b: b, y: (oy0 + oy1) / 2 };
         }
       });
-      if (best) { var z = Math.max(zf(a), zf(best.b)); dimLine(gapGroup, new THREE.Vector3(best.x * S, (a.y + a.H) * S, z), new THREE.Vector3(best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm', { act: 'gap', axis: 'y', a: a.id, b: best.b.id }); }
-      if (bestH) { var z2 = Math.max(zf(a), zf(bestH.b)); dimLine(gapGroup, new THREE.Vector3((a.x + a.W) * S, bestH.y * S, z2), new THREE.Vector3(bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm', { act: 'gap', axis: 'x', a: a.id, b: bestH.b.id }); }
+      if (best) { var z = Math.max(zf(a), zf(best.b)); dimLine(gapGroup, W3(par, best.x * S, (a.y + a.H) * S, z), W3(par, best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm', { act: 'gap', axis: 'y', a: a.id, b: best.b.id }); }
+      if (bestH) { var z2 = Math.max(zf(a), zf(bestH.b)); dimLine(gapGroup, W3(par, (a.x + a.W) * S, bestH.y * S, z2), W3(par, bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm', { act: 'gap', axis: 'x', a: a.id, b: bestH.b.id }); }
     });
     scene.add(gapGroup);
   }
@@ -222,7 +223,7 @@
   }
   function bounds() {
     var mx = room ? room.W : 900, my = room ? room.H : 1000;
-    mods.forEach(function (m) { mx = Math.max(mx, m.x + m.W); my = Math.max(my, m.y + m.H); });
+    mods.forEach(function (m) { if (parOf(m) === 'fundo') mx = Math.max(mx, m.x + m.W); my = Math.max(my, m.y + m.H); });
     return { x: mx, y: my };
   }
   V.update = function (modules, infoMap, sel, parede) {
@@ -257,7 +258,7 @@
       });
       addDims(g, m);
       if (selected) {
-        var bb = new THREE.Box3().setFromObject(g), sz = new THREE.Vector3(), ct = new THREE.Vector3();
+        var bb = new THREE.Box3(); g.traverse(function (c) { if (c.isMesh) bb.expandByObject(c); }); var sz = new THREE.Vector3(), ct = new THREE.Vector3();
         bb.getSize(sz); bb.getCenter(ct);
         var ol = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(sz.x + 0.06, sz.y + 0.06, sz.z + 0.06)), new THREE.LineBasicMaterial({ color: 0xe8780a, depthTest: false, transparent: true }));
         ol.position.copy(ct); g.add(ol);
@@ -267,7 +268,7 @@
       placeGroup(g, m, info);
       scene.add(g); groups[m.id] = g;
     });
-    addGaps();
+    addGaps(); hiliteWall();
     var b = bounds();
     wall.scale.set((b.x + 500) * S, (b.y + 300) * S, 1);
     wall.position.set((b.x / 2) * S, ((b.y + 300) / 2) * S - 0.5, -0.02);
@@ -278,6 +279,7 @@
   };
   /* ---------- ambiente: piso, paredes e aberturas ---------- */
   function disposeRoom() {
+    wallMeshes = {};
     if (!roomGroup) return;
     scene.remove(roomGroup);
     roomGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
@@ -305,7 +307,15 @@
       h.moveTo(x0, y0); h.lineTo(x0, y1); h.lineTo(x1, y1); h.lineTo(x1, y0); h.lineTo(x0, y0);
       sh.holes.push(h); frames.push([a, x0, x1, y0, y1]);
     });
-    var bw = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); bw.position.z = -0.01; roomGroup.add(bw);
+    wallMeshes = {};
+    function regWall(name, mesh, pts) {
+      mesh.material = wm.clone(); mesh.userData.wall = name; roomGroup.add(mesh);
+      var ol = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xe8780a, depthTest: false, transparent: true }));
+      ol.renderOrder = 996; ol.visible = false; ol.raycast = function () {}; roomGroup.add(ol);
+      wallMeshes[name] = { mesh: mesh, ol: ol };
+    }
+    var bw = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); bw.position.z = -0.01;
+    regWall('fundo', bw, [new THREE.Vector3(0, 0, 0.03), new THREE.Vector3(W, 0, 0.03), new THREE.Vector3(W, H, 0.03), new THREE.Vector3(0, H, 0.03)]);
     frames.forEach(function (f) {
       var a = f[0], x0 = f[1], x1 = f[2], y0 = f[3], y1 = f[4];
       var pts = [new THREE.Vector3(x0, y0, 0.01), new THREE.Vector3(x1, y0, 0.01), new THREE.Vector3(x1, y1, 0.01), new THREE.Vector3(x0, y1, 0.01)];
@@ -316,18 +326,36 @@
     });
     if (r.esq) {
       var lw = new THREE.Mesh(new THREE.PlaneGeometry(Dp, H), wm);
-      lw.rotation.y = Math.PI / 2; lw.position.set(0, H / 2, Dp / 2); roomGroup.add(lw);
+      lw.rotation.y = Math.PI / 2; lw.position.set(0, H / 2, Dp / 2);
+      regWall('esq', lw, [new THREE.Vector3(0.03, 0, 0), new THREE.Vector3(0.03, 0, Dp), new THREE.Vector3(0.03, H, Dp), new THREE.Vector3(0.03, H, 0)]);
     }
     if (r.dir) {
       var rw = new THREE.Mesh(new THREE.PlaneGeometry(Dp, H), wm);
-      rw.rotation.y = -Math.PI / 2; rw.position.set(W, H / 2, Dp / 2); roomGroup.add(rw);
+      rw.rotation.y = -Math.PI / 2; rw.position.set(W, H / 2, Dp / 2);
+      regWall('dir', rw, [new THREE.Vector3(W - 0.03, 0, 0), new THREE.Vector3(W - 0.03, 0, Dp), new THREE.Vector3(W - 0.03, H, Dp), new THREE.Vector3(W - 0.03, H, 0)]);
     }
     scene.add(roomGroup);
+    hiliteWall();
   };
-
-  function placeGroup(g, m, info) {
-    g.position.set((m.x + m.W / 2) * S, m.y * S, (MC.prof(m) / 2 + info.backExtra) * S);
+  /* deixa em destaque a parede de referência do módulo selecionado */
+  function hiliteWall() {
+    var sm = selId ? modById(selId) : null, on = sm ? parOf(sm) : null;
+    Object.keys(wallMeshes).forEach(function (k) {
+      var w = wallMeshes[k], hi = k === on;
+      w.mesh.material.emissive.set(hi ? 0x7a5420 : 0x000000); w.ol.visible = hi;
+    });
   }
+
+  /* parede de referência de um módulo: só vale se o ambiente tem essa parede */
+  function parOf(m) { var p = m.parede || 'fundo'; if (p === 'esq' && room && room.esq) return p; if (p === 'dir' && room && room.dir) return p; return 'fundo'; }
+  /* ponto no mundo: along = ao longo da parede, off = distância para fora da parede */
+  function W3(par, along, y, off) { return par === 'esq' ? new THREE.Vector3(off, y, along) : par === 'dir' ? new THREE.Vector3(room.W * S - off, y, along) : new THREE.Vector3(along, y, off); }
+  function placeGroup(g, m, info) {
+    var par = parOf(m), off = (MC.prof(m) / 2 + info.backExtra) * S, al = (m.x + m.W / 2) * S;
+    var pt = W3(par, al, m.y * S, off); g.position.copy(pt);
+    g.rotation.y = par === 'esq' ? Math.PI / 2 : par === 'dir' ? -Math.PI / 2 : 0;
+  }
+  function sameWall(a, b) { return parOf(a) === parOf(b); }
   function fit() {
     var b = bounds(), size = Math.max(b.x, Math.min(b.y, 2600) * 1.4) * S;
     cam.dist = size * 1.35 + 5;
@@ -374,10 +402,10 @@
     function tx(v, target) { var d = Math.abs(v - target); if (d <= th && d < dxBest) { dxBest = d; bx = x + (target - v); } }
     function ty(v, target) { var d = Math.abs(v - target); if (d <= th && d < dyBest) { dyBest = d; by = y + (target - v); } }
     tx(x, 0);
-    if (paredeDir > 0) tx(x + m.W, paredeDir);
+    if (parOf(m) !== 'fundo') tx(x + m.W, room.D); else if (paredeDir > 0) tx(x + m.W, paredeDir);
     ty(y, 0);
     mods.forEach(function (o) {
-      if (o.id === m.id) return;
+      if (o.id === m.id || !sameWall(o, m)) return;
       tx(x, o.x + o.W); tx(x + m.W, o.x); tx(x, o.x); tx(x + m.W, o.x + o.W);
       ty(y, o.y + o.H); ty(y + m.H, o.y); ty(y, o.y); ty(y + m.H, o.y + o.H);
     });
@@ -385,7 +413,7 @@
   }
   /* impede que o módulo atravesse outro: anda um eixo por vez e para encostado no que estiver na frente */
   function collide(m, nx, ny, ox, oy) {
-    var others = mods.filter(function (o) { return o.id !== m.id; }), E = 0.5;
+    var others = mods.filter(function (o) { return o.id !== m.id && sameWall(o, m); }), E = 0.5;
     var x = nx, y = oy;
     function yHit(o, yy) { return o.y < yy + m.H - E && o.y + o.H > yy + E; }
     function xHit(o, xx) { return o.x < xx + m.W - E && o.x + o.W > xx + E; }
@@ -398,9 +426,12 @@
   }
   function planeHit(e, m, info) {
     raycaster.setFromCamera(ndc(e), camera);
-    var zf = (MC.prof(m) + info.backExtra) * S;
-    var pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), -zf), out = new THREE.Vector3();
-    return raycaster.ray.intersectPlane(pl, out) ? out : null;
+    var zf = (MC.prof(m) + info.backExtra) * S, par = parOf(m), out = new THREE.Vector3(), pl;
+    if (par === 'fundo') pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), -zf);
+    else if (par === 'esq') pl = new THREE.Plane(new THREE.Vector3(1, 0, 0), -zf);
+    else pl = new THREE.Plane(new THREE.Vector3(-1, 0, 0), room.W * S - zf);
+    if (!raycaster.ray.intersectPlane(pl, out)) return null;
+    return { u: par === 'fundo' ? out.x : out.z, y: out.y };
   }
   function dist2(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
 
@@ -430,6 +461,15 @@
   }
   function move(e) {
     var p = ptrs[e.pointerId]; if (!p) return;
+    if (e.pointerType === 'mouse' && e.buttons === 3 && selId && !chord && roomGroup) {
+      // botão esquerdo segurado + botão direito: troca a parede de referência do módulo selecionado
+      chord = true; raycaster.setFromCamera(ndc(e), camera);
+      var wm2 = Object.keys(wallMeshes).map(function (k) { return wallMeshes[k].mesh; }), wh = raycaster.intersectObjects(wm2, false);
+      if (wh.length && cb.wall) { gesture = { type: 'none' }; cb.wall(selId, wh[0].object.userData.wall); }
+      return;
+    }
+    if (e.buttons === 0 || e.buttons === 1) chord = false;
+    if (chord && gesture && gesture.type === 'none') return;
     var ddx = e.clientX - p.x, ddy = e.clientY - p.y;
     if (Math.abs(e.clientX - p.sx) + Math.abs(e.clientY - p.sy) > 6) p.moved = true;
     p.x = e.clientX; p.y = e.clientY;
@@ -442,7 +482,7 @@
     } else if (gesture.type === 'move') {
       var m = modById(gesture.id), info = infos[gesture.id], p1 = planeHit(e, m, info);
       if (!p1) return;
-      var nx = gesture.x0 + (p1.x - gesture.p0.x) / S, ny = gesture.y0 + (p1.y - gesture.p0.y) / S;
+      var nx = gesture.x0 + (p1.u - gesture.p0.u) / S, ny = gesture.y0 + (p1.y - gesture.p0.y) / S;
       var adx = Math.abs(nx - gesture.x0), ady = Math.abs(ny - gesture.y0);
       if (ady < adx * 0.3) ny = gesture.y0; else if (adx < ady * 0.3) nx = gesture.x0;
       var s = snap(m, nx, ny);
@@ -459,7 +499,7 @@
     }
   }
   function up(e) {
-    var p = ptrs[e.pointerId]; delete ptrs[e.pointerId];
+    var p = ptrs[e.pointerId]; delete ptrs[e.pointerId]; chord = false;
     var left = Object.keys(ptrs).length;
     if (gesture && gesture.type === 'move' && left === 0) { if (cb.move) cb.move(gesture.id, modById(gesture.id).x, modById(gesture.id).y, true); }
     else if (gesture && (gesture.type === 'orbit' || gesture.type === 'pan') && !gesture.noSel && p && !p.moved && left === 0) { if (cb.select) cb.select(gesture.hit || null); }

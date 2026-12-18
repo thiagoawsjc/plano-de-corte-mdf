@@ -87,7 +87,7 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'auto', tampDir: 'auto',      // 'sem', 'auto', 'chapa', 'sarrafo'
-      fechRecuo: 0, tampEsp: 'simples', tampLarg: 60,
+      parede: 'fundo', fechRecuo: 0, tampEsp: 'simples', tampLarg: 60,
       fechTeto: (tipo === 'aereo' || tipo === 'cantoAereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       lock: false,                         // posição travada (cadeado)
       tampTopo: 'auto', tampBase: 'sem',    // idem, para cima e para baixo
@@ -207,6 +207,14 @@
     }
     return { pieces: out, Wc: W, dx: 0, hb: hb0, Hc: Hc, backExtra: backExtra, tE: null, tD: null, tT: null, tB: null, fechH: fechH, joints: joints, drawerJoints: [], pes: pes };
   }
+  /* parede de referência: o módulo pode ficar no fundo, na parede esquerda ou na direita.
+     Para calcular as peças, os módulos da mesma parede são vistos "de frente" (coordenada x ao longo da parede, da esquerda para a direita). */
+  MC.wallCtx = function (m, all, amb, walls) {
+    var par = m.parede || 'fundo', same = all.filter(function (o) { return (o.parede || 'fundo') === par; });
+    if (par === 'fundo' || !amb) return { m: m, all: same, walls: walls };
+    var RD = amb.D, virt = function (o) { return par === 'esq' ? Object.assign({}, o, { x: RD - (o.x + o.W) }) : o; };
+    return { m: virt(m), all: same.map(virt), walls: par === 'esq' ? { esq: false, dir: RD, teto: walls.teto } : { esq: true, dir: 0, teto: walls.teto } };
+  };
   MC.buildPieces = function (m, all, walls) {
     if (MC.isCanto(m)) return buildCorner(m, walls);
     var W = m.W, H = m.H, D = m.D, out = [];
