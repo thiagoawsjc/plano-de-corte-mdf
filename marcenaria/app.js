@@ -163,7 +163,7 @@
     $('#noProj').hidden = !!p; $('#modWrap').hidden = !p;
     if (!p) { needProj('#noProj'); $('#noProj').hidden = false; return; }
     $('#presetBar').innerHTML = PRESET_ORDER.map(function (x) { return '<button class="chip" data-act="preset" data-t="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('');
-    derive(); refresh3D(); renderChips(); renderForm(); renderAmb();
+    derive(); refresh3D(); renderChips(); renderForm(); renderAmb(); renderPad();
     setTimeout(V.resize, 30);
   }
   function refresh3D() { var p = proj(); if (p && V.ok()) { V.setRoom(p.amb.on ? p.amb : null); V.update(p.modulos, D.infos, selMod, D.walls.dir); } }
@@ -416,6 +416,7 @@
     var pre = MC.PRESETS[tipo], x = 0, n = p.modulos.filter(function (m) { return m.tipo === tipo; }).length + 1;
     p.modulos.forEach(function (m) { if (m.y < pre.y + pre.H && m.y + m.H > pre.y) x = Math.max(x, m.x + m.W); });
     var m = MC.novoModulo(tipo, n, x, uid());
+    padApply(m, p.padrao || {});
     p.modulos.push(m); selMod = m.id; after(true);
   }
 
@@ -431,8 +432,6 @@
     function nf(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + ALIM[k][0] + '" max="' + ALIM[k][1] + '" data-a="' + k + '" value="' + a[k] + '"></label>'; }
     var h = '<summary>Ambiente: piso, paredes, janelas e portas</summary><div class="ambin">' +
       '<div class="grid col1"><label class="f">Altura padrão do chão, em mm (pés ou rodapé de todos os móveis)<input type="number" inputmode="numeric" step="1" min="0" max="300" data-a="alturaBase" value="' + p.alturaBase + '"></label></div>' +
-      '<h4 style="margin:12px 0 4px">Puxador de todo o projeto</h4><div class="grid"><label class="f">Portas<select id="puxAllP">' + MC.PUXADORES.map(function (pu) { return '<option value="' + pu.id + '">' + esc(pu.nome) + '</option>'; }).join('') + '</select></label><label class="f">Gavetas<select id="puxAllG">' + MC.PUXADORES.map(function (pu) { return '<option value="' + pu.id + '">' + esc(pu.nome) + '</option>'; }).join('') + '</select></label></div><div class="bar"><button class="btn sec sm" data-act="pux-all">Aplicar a todos os módulos</button></div><p class="help">Troca o puxador de todas as portas e gavetas de uma vez. Depois você ainda pode mudar um módulo só.</p>' +
-      '<h4 style="margin:12px 0 4px">Tamponamento de todo o projeto</h4><div class="grid"><label class="f">Espessura<select id="tampAllE"><option value="simples">Simples (15 mm)</option><option value="engrossado">Engrossado (30 mm)</option></select></label><label class="f">Largura (mm)<input type="number" id="tampAllL" min="20" max="300" value="60"></label></div><div class="bar"><button class="btn sec sm" data-act="tamp-all">Aplicar a todos os módulos</button></div>' +
       '<label class="ck"><input type="checkbox" data-a="on"' + (a.on ? ' checked' : '') + '> Mostrar o ambiente (paredes e piso)</label>';
     if (a.on) {
       h += '<div class="grid col1" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
@@ -450,6 +449,31 @@
         '<p class="help">Os módulos ficam encostados na parede do fundo. A parede da esquerda fica em 0 mm. O tamponamento automático usa as paredes marcadas aqui. O 3D avisa se um módulo cobrir uma janela ou porta.</p>';
     } else h += '<p class="help">Desligado, o 3D mostra só uma parede e um piso de apoio.</p>';
     box.innerHTML = h + '</div>';
+  }
+  /* padrão do projeto: valem para os módulos que forem adicionados e podem ser aplicados a todos de uma vez */
+  var PAD_FIX = [['confirmat', 'Parafuso (aparece na lateral)'], ['minifix', 'Parafuso escondido (com tambor e pino)'], ['cavilha', 'Pino de madeira e cola']];
+  function renderPad() {
+    var p = proj(), box = $('#padBox'); if (!p || !box) return;
+    var d = p.padrao = p.padrao || {};
+    function sel(k, label, list, cur) { return '<label class="f">' + label + '<select data-pd="' + k + '">' + list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
+    var puxL = MC.PUXADORES.map(function (pu) { return [pu.id, pu.nome]; });
+    var open = box.open;
+    box.innerHTML = '<summary>Padrão do projeto: cor, puxador, estrutura e tamponamento</summary><div class="ambin">' +
+      '<p class="help">O que você escolher aqui vale para todo módulo novo que adicionar. O botão no fim aplica nos módulos que já existem.</p>' +
+      '<div class="grid col1">' +
+      sel('acab', 'Acabamento das frentes (cor)', MC.FINISHES.map(function (fi) { return [fi.id, fi.nome]; }), d.acab || 'carvalho') +
+      sel('puxPorta', 'Puxador das portas', [['', 'Padrão de cada tipo (aéreo com gola)']].concat(puxL), d.puxPorta || '') +
+      sel('puxGaveta', 'Puxador das gavetas', [['', 'Padrão']].concat(puxL), d.puxGaveta || '') +
+      sel('construcao', 'Estrutura', [['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], d.construcao || 'laterais-fora') +
+      sel('fixacao', 'Fixação', PAD_FIX, d.fixacao || 'confirmat') +
+      sel('tampEsp', 'Espessura do tamponamento', [['simples', 'Simples (15 mm)'], ['engrossado', 'Engrossado (30 mm)']], d.tampEsp || 'simples') +
+      '<label class="f">Largura do tamponamento em sarrafo (mm)<input type="number" inputmode="numeric" min="20" max="300" data-pd="tampLarg" value="' + (d.tampLarg || 60) + '"></label>' +
+      '<label class="f">Recuo do roda-teto, da frente para trás (mm)<input type="number" inputmode="numeric" min="0" max="200" data-pd="fechRecuo" value="' + (d.fechRecuo || 0) + '"></label>' +
+      '</div><div class="bar"><button class="btn sec sm" data-act="pad-all">Aplicar a todos os módulos que já existem</button></div></div>';
+    box.open = open;
+  }
+  function padApply(m, d) {
+    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'fechRecuo'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
   }
   function ambAfter(re) { touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt(); if (re) renderAmb(); }
   function ambSet(t, isChange) {
@@ -637,8 +661,7 @@
     }
     else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
     else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
-    else if (a === 'tamp-all') { p = proj(); var te = $('#tampAllE').value, tl = Math.max(20, Math.min(300, parseInt($('#tampAllL').value, 10) || 60)); p.modulos.forEach(function (mm) { mm.tampEsp = te; mm.tampLarg = tl; }); touchP(); after(true); toast('Tamponamento aplicado em todos os módulos'); }
-    else if (a === 'pux-all') { p = proj(); var vp = $('#puxAllP').value, vg = $('#puxAllG').value; p.modulos.forEach(function (mm) { mm.puxPorta = vp; mm.puxGaveta = vg; }); touchP(); after(true); toast('Puxador aplicado em todos os módulos'); }
+    else if (a === 'pad-all') { p = proj(); p.modulos.forEach(function (mm) { padApply(mm, p.padrao || {}); }); touchP(); after(true); toast('Padrão aplicado em todos os módulos'); }
     else if (a === 'pux') { m = curMod(); if (m) { m[b.getAttribute('data-k')] = id; after(true); } }
     else if (a === 'fix-del') { p = proj(); p.cfg.fixOff[id] = true; touchP(); save(); renderOrc(); }
     else if (a === 'fix-add') { p = proj(); var sel = $('#fixAddSel'); if (sel) { delete p.cfg.fixOff[sel.value]; touchP(); save(); renderOrc(); } }
@@ -659,6 +682,11 @@
     var t = e.target, k, m;
     if ((k = t.getAttribute('data-k')) && (m = curMod())) { setField(m, k, t.type === 'checkbox' ? t.checked : t.value, isChange); return; }
     var p = proj(); if (!p) return;
+    if ((k = t.getAttribute('data-pd'))) {
+      var dd = p.padrao = p.padrao || {}, pv = t.value;
+      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
+      dd[k] = pv; if (isChange) { touchP(); save(); } return;
+    }
     if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }
     if ((k = t.getAttribute('data-f'))) { abSet(t, isChange); return; }
     if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; touchP(); save(); setTimeout(renderOrc, 0); } }
