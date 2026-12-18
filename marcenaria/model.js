@@ -50,10 +50,22 @@
 
   MC.DEFAULT_CFG = {
     chapaW: 2750, chapaH: 1850, kerf: 4,
-    p15: 290, p15cor: 340, precoCor: {}, chapasManual: false, chapasQtd: {}, p6: 118, fita: 1.9, perdaFita: 10,
+    p15: 290, p15cor: 340, precoCor: {}, chapasManual: false, chapasQtd: {}, p6: 118, fitaRoloPreco: 95, fitaRoloM: 50, perdaFita: 10,
     dob: 12, corr: 48, pe: 6, sup: 18, kit: 35, hora: 45, margem: 35,
     fix: { confirmat: 0.35, minifix: 1.9, cavilha: 0.10, p13: 0.06, p16: 0.08, p25: 0.10, pino: 0.30, bucha: 0.80 },
     puxPreco: {},
+    fixCad: {   // cadastro de parafusos e fixadores: nome, peças na caixa e preço da caixa
+      confirmat: { nome: 'Parafuso de junção 7 × 50', qtd: 100, preco: 35 },
+      minifix: { nome: 'Parafuso escondido (parafuso e tambor)', qtd: 50, preco: 95 },
+      cavilha: { nome: 'Pino de madeira 8 × 30', qtd: 500, preco: 50 },
+      p13: { nome: 'Parafuso 3,5 × 13 (dobradiças)', qtd: 500, preco: 30 },
+      p16: { nome: 'Parafuso 3,5 × 16 (corrediças)', qtd: 500, preco: 40 },
+      p25: { nome: 'Parafuso 3,5 × 25 (fundo)', qtd: 500, preco: 50 },
+      pino: { nome: 'Pino de prateleira', qtd: 100, preco: 30 },
+      bucha: { nome: 'Bucha e parafuso de parede', qtd: 50, preco: 40 }
+    },
+    fixUso: { confirmat: 'Junção dos painéis, parafuso à vista', minifix: 'Junção dos painéis, parafuso escondido', cavilha: 'Junção dos painéis com pino e cola', p13: 'Dobradiças', p16: 'Corrediças das gavetas', p25: 'Fixação do fundo', pino: 'Prateleiras', bucha: 'Fixação do aéreo na parede' },
+    fixOff: {},
     empresa: '', validade: 7, obs: '', cortePdf: true
   };
 
@@ -343,7 +355,8 @@
     });
   };
   MC.calcBudget = function (p, D) {
-    var cfg = p.cfg, fx = cfg.fix;
+    var cfg = p.cfg, cad = cfg.fixCad, off = cfg.fixOff || {};
+    var fitaUn = cfg.fitaRoloM > 0 ? cfg.fitaRoloPreco / cfg.fitaRoloM : 0;
     var rows = [], mods = p.modulos;
     var perMod = [], tot = { fita: 0, fix: { confirmat: 0, minifix: 0, cavilha: 0, p13: 0, p16: 0, p25: 0, pino: 0, bucha: 0 } };
     var dob = 0, corr = 0, pes = 0, sup = 0, hours = 0;
@@ -371,7 +384,7 @@
     var fitaTotal = tot.fita * (1 + cfg.perdaFita / 100);
     D.groups.forEach(function (g) { rows.push([g.nome + ', chapa ' + cfg.chapaW + ' × ' + cfg.chapaH, g.qtd, 'chapa', g.preco]); });
     rows.push(['MDF 6 mm (fundos)', D.plan6.sheets.length, 'chapa', cfg.p6]);
-    rows.push(['Fita de borda (com ' + cfg.perdaFita + '% de perda)', +fitaTotal.toFixed(1), 'm', cfg.fita]);
+    rows.push(['Fita de borda (com ' + cfg.perdaFita + '% de perda)', +fitaTotal.toFixed(1), 'm', fitaUn]);
     rows.push(['Dobradiça com amortecedor', dob, 'un', cfg.dob]);
     rows.push(['Corrediça telescópica (par)', corr, 'par', cfg.corr]);
     Object.keys(pux).forEach(function (k) {
@@ -379,9 +392,12 @@
     });
     rows.push(['Pé regulável', pes, 'un', cfg.pe]);
     rows.push(['Suporte de fixação de aéreo', sup, 'un', cfg.sup]);
-    var names = { confirmat: 'Parafuso de junção 7 × 50', minifix: 'Parafuso escondido (parafuso e tambor)', cavilha: 'Pino de madeira 8 × 30', p13: 'Parafuso 3,5 × 13 (dobradiças)', p16: 'Parafuso 3,5 × 16 (corrediças)', p25: 'Parafuso ou grampo do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
+    var names = {};
+    Object.keys(cad).forEach(function (k) { names[k] = cad[k].nome || k; });
     Object.keys(names).forEach(function (k) {
-      if (tot.fix[k] > 0) rows.push([names[k], tot.fix[k], 'un', fx[k]]);
+      if (off[k] || !(tot.fix[k] > 0)) return;
+      var un = cad[k].qtd > 0 ? cad[k].preco / cad[k].qtd : 0;
+      rows.push([names[k], tot.fix[k], 'un', un]);
     });
     rows.push(['Cola, vedação e acabamentos', mods.length, 'kit', cfg.kit]);
     var mat = rows.reduce(function (s, r) { return s + r[1] * r[3]; }, 0);
@@ -389,8 +405,8 @@
     var cost = mat + labor, price = cost * (1 + cfg.margem / 100);
     return {
       rows: rows, mat: mat, hours: hours, labor: labor, cost: cost, price: price, margem: cfg.margem / 100,
-      fita: { net: tot.fita, total: fitaTotal, rolos: Math.ceil(fitaTotal / 50), perMod: perMod },
-      fix: tot.fix, fixNames: names, dob: dob
+      fita: { net: tot.fita, total: fitaTotal, rolos: cfg.fitaRoloM > 0 ? Math.ceil(fitaTotal / cfg.fitaRoloM) : 0, roloM: cfg.fitaRoloM, perMod: perMod },
+      fix: tot.fix, fixNames: names, fixOff: off, dob: dob
     };
   };
 })();

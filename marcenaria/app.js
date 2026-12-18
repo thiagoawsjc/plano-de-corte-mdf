@@ -30,7 +30,7 @@
     S.projetos.forEach(function (p) {
       p.amb = Object.assign(ambDef(), p.amb || {}); p.amb.ab = p.amb.ab || [];
       if (!(p.alturaBase >= 0)) p.alturaBase = 150;
-      var d = clone(MC.DEFAULT_CFG); p.cfg = Object.assign(d, p.cfg || {}); p.cfg.fix = Object.assign(clone(MC.DEFAULT_CFG.fix), (p.cfg && p.cfg.fix) || {});
+      var d = clone(MC.DEFAULT_CFG); p.cfg = Object.assign(d, p.cfg || {}); Object.keys(MC.DEFAULT_CFG.fixCad).forEach(function (k) { if (!p.cfg.fixCad[k]) p.cfg.fixCad[k] = clone(MC.DEFAULT_CFG.fixCad[k]); }); p.cfg.fixOff = p.cfg.fixOff || {};
       p.modulos = p.modulos || [];
       p.modulos.forEach(function (m) { var b = MC.novoModulo(m.tipo || 'balcao', 0, 0, m.id); Object.keys(b).forEach(function (k) { if (m[k] == null) m[k] = b[k]; }); });
     });
@@ -150,7 +150,7 @@
   }
   function projNew(nome, clienteId) {
     var p = { id: uid(), clienteId: clienteId, nome: nome, modulos: [], cfg: clone(MC.DEFAULT_CFG), paredeDir: 0, alturaBase: 150, num: S.seq++, criado: new Date().toISOString(), upd: Date.now(), amb: ambDef() };
-    var last = S.projetos[S.projetos.length - 1]; if (last) { p.cfg.empresa = last.cfg.empresa; p.cfg.margem = last.cfg.margem; }
+    var last = S.projetos[S.projetos.length - 1]; if (last) { p.cfg.empresa = last.cfg.empresa; p.cfg.margem = last.cfg.margem; p.cfg.fixCad = clone(last.cfg.fixCad); p.cfg.fixOff = clone(last.cfg.fixOff || {}); p.cfg.fitaRoloPreco = last.cfg.fitaRoloPreco; p.cfg.fitaRoloM = last.cfg.fitaRoloM; }
     S.projetos.push(p); S.sel.p = p.id; selMod = null; save(); return p;
   }
 
@@ -394,7 +394,7 @@
   }
 
   /* ---------- tela Orçamento ---------- */
-  var CFG_FIELDS = [['p15', 'Chapa MDF 15 mm branco (R$)'], ['p15cor', 'Chapa MDF 15 mm de cor, preço padrão (R$)'], ['p6', 'Chapa MDF 6 mm (R$)'], ['fita', 'Fita de borda (R$ por m)'], ['perdaFita', 'Perda da fita (%)'], ['dob', 'Dobradiça (R$)'], ['corr', 'Corrediça, par (R$)'], ['pe', 'Pé regulável (R$)'], ['sup', 'Suporte de aéreo (R$)'], ['kit', 'Cola e acabamentos por módulo (R$)'], ['hora', 'Hora de trabalho (R$)'], ['margem', 'Margem (%)'], ['chapaW', 'Chapa, comprimento (mm)'], ['chapaH', 'Chapa, largura (mm)'], ['kerf', 'Espessura do corte (mm)']];
+  var CFG_FIELDS = [['p15', 'Chapa MDF 15 mm branco (R$)'], ['p15cor', 'Chapa MDF 15 mm de cor, preço padrão (R$)'], ['p6', 'Chapa MDF 6 mm (R$)'], ['fitaRoloPreco', 'Fita de borda: preço do rolo (R$)'], ['fitaRoloM', 'Fita de borda: metros no rolo'], ['perdaFita', 'Perda da fita (%)'], ['dob', 'Dobradiça (R$)'], ['corr', 'Corrediça, par (R$)'], ['pe', 'Pé regulável (R$)'], ['sup', 'Suporte de aéreo (R$)'], ['kit', 'Cola e acabamentos por módulo (R$)'], ['hora', 'Hora de trabalho (R$)'], ['margem', 'Margem (%)'], ['chapaW', 'Chapa, comprimento (mm)'], ['chapaH', 'Chapa, largura (mm)'], ['kerf', 'Espessura do corte (mm)']];
   var FIX_LABEL = { confirmat: 'Parafuso de junção 7 × 50', minifix: 'Parafuso escondido (tambor)', cavilha: 'Pino de madeira 8 × 30', p13: 'Parafuso 3,5 × 13', p16: 'Parafuso 3,5 × 16', p25: 'Parafuso do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
   function renderOrc() {
     var el = $('#s-orc'); if (!needProj('#s-orc')) return;
@@ -416,17 +416,24 @@
       }).join('') + '</tbody></table></div>' +
       '<label class="ck"><input type="checkbox" data-p="chapasManual"' + (c.chapasManual ? ' checked' : '') + '> Informar a quantidade de chapas manualmente</label>' +
       '<p class="help">Ligado, você digita quantas chapas comprar de cada cor, e o orçamento usa o que você digitou.</p></div>' +
-      '<div class="card"><h2>Prévia da fita de borda</h2><div class="kpis"><div><span>Fita líquida</span><b>' + NF.format(B.fita.net) + ' m</b></div><div><span>Com perda de ' + c.perdaFita + '%</span><b>' + NF.format(B.fita.total) + ' m</b></div><div><span>Rolos de 50 m</span><b>' + B.fita.rolos + '</b></div></div>' +
+      '<div class="card"><h2>Prévia da fita de borda</h2><div class="kpis"><div><span>Fita líquida</span><b>' + NF.format(B.fita.net) + ' m</b></div><div><span>Com perda de ' + c.perdaFita + '%</span><b>' + NF.format(B.fita.total) + ' m</b></div><div><span>Rolos de ' + B.fita.roloM + ' m</span><b>' + B.fita.rolos + '</b></div></div>' +
       '<div class="tw"><table><thead><tr><th>Módulo</th><th class="n">Fita (m)</th></tr></thead><tbody>' + B.fita.perMod.map(function (x) { return '<tr><td>' + esc(x.nome) + '</td><td class="n">' + NF.format(x.fita) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="help">Fita calculada nas bordas visíveis: frentes nos quatro lados, e as demais peças na borda da frente.</p></div>' +
+      '<div class="card"><h2>Cadastro de parafusos e fixadores</h2><p class="help">Digite o que você compra: nome, quantas peças vêm na caixa e o preço da caixa. O app calcula o preço de cada peça e a quantidade usada. Remova o que você não usa.</p>' +
+      Object.keys(c.fixCad).filter(function (k) { return !c.fixOff[k]; }).map(function (k) {
+        var f = c.fixCad[k], un = f.qtd > 0 ? f.preco / f.qtd : 0;
+        return '<div class="abx"><label class="f">Nome<input type="text" data-fc="' + k + '|nome" value="' + esc(f.nome) + '"></label><div class="grid">' +
+          '<label class="f">Peças na caixa<input type="number" inputmode="numeric" min="1" step="1" data-fc="' + k + '|qtd" value="' + f.qtd + '"></label>' +
+          '<label class="f">Preço da caixa (R$)<input type="number" inputmode="decimal" min="0" step="0.01" data-fc="' + k + '|preco" value="' + f.preco + '"></label></div>' +
+          '<p class="help">Usado em: ' + esc(c.fixUso[k] || '') + ' · cada peça sai por ' + BR.format(un) + ' · no projeto: ' + (B.fix[k] || 0) + ' un</p>' +
+          '<button class="btn del sm" data-act="fix-del" data-id="' + k + '">Remover (não uso)</button></div>';
+      }).join('') +
+      (Object.keys(c.fixOff).filter(function (k) { return c.fixOff[k]; }).length ? '<div class="bar"><select id="fixAddSel">' + Object.keys(c.fixOff).filter(function (k) { return c.fixOff[k]; }).map(function (k) { return '<option value="' + k + '">' + esc(c.fixCad[k].nome) + '</option>'; }).join('') + '</select><button class="btn sec sm" data-act="fix-add">Adicionar de volta</button></div>' : '') + '</div>' +
       '<div class="card"><h2>Prévia de parafusos e fixadores</h2><div class="tw"><table><thead><tr><th>Item</th><th class="n">Quantidade</th></tr></thead><tbody>' +
-      Object.keys(FIX_LABEL).filter(function (k) { return B.fix[k] > 0; }).map(function (k) { return '<tr><td>' + FIX_LABEL[k] + '</td><td class="n">' + B.fix[k] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      Object.keys(B.fixNames).filter(function (k) { return B.fix[k] > 0 && !B.fixOff[k]; }).map(function (k) { return '<tr><td>' + esc(B.fixNames[k]) + '</td><td class="n">' + B.fix[k] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="help">Estimativa pela construção e pela fixação de cada módulo: uma fixação a cada 250 mm de junção com parafuso, e a cada 120 mm com pino de madeira. Confira antes de comprar.</p></div></div>' +
       '<div><div class="card"><h2>Preços e ajustes</h2><div class="grid">' + CFG_FIELDS.map(function (f) {
         return '<label class="f">' + f[1] + '<input type="number" inputmode="decimal" step="any" min="0" data-c="' + f[0] + '" value="' + c[f[0]] + '"></label>';
-      }).join('') + '</div>' +
-      '<h3>Fixadores (R$ por unidade)</h3><div class="grid">' + Object.keys(FIX_LABEL).map(function (k) {
-        return '<label class="f">' + FIX_LABEL[k] + '<input type="number" inputmode="decimal" step="any" min="0" data-cf="' + k + '" value="' + c.fix[k] + '"></label>';
       }).join('') + '</div>' +
       '<h3>Puxadores</h3><div class="grid">' + MC.PUXADORES.map(function (pu) {
         var v = c.puxPreco[pu.id] != null ? c.puxPreco[pu.id] : pu.preco;
@@ -505,6 +512,8 @@
     else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
     else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
     else if (a === 'pux') { m = curMod(); if (m) { m[b.getAttribute('data-k')] = id; after(true); } }
+    else if (a === 'fix-del') { p = proj(); p.cfg.fixOff[id] = true; touchP(); save(); renderOrc(); }
+    else if (a === 'fix-add') { p = proj(); var sel = $('#fixAddSel'); if (sel) { delete p.cfg.fixOff[sel.value]; touchP(); save(); renderOrc(); } }
     else if (a === 'ab-add') {
       p = proj(); var tp = b.getAttribute('data-t'), am = p.amb;
       am.ab.push(tp === 'porta' ? { tipo: 'porta', x: 200, w: 800, h: 2100, y: 0 } : { tipo: 'janela', x: Math.min(1000, am.W - 1300), w: 1200, h: 1100, y: 900 });
@@ -525,6 +534,10 @@
     if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }
     if ((k = t.getAttribute('data-f'))) { abSet(t, isChange); return; }
     if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; touchP(); save(); setTimeout(renderOrc, 0); } }
+    else if ((k = t.getAttribute('data-fc'))) {
+      var pr = k.split('|'), fc = p.cfg.fixCad[pr[0]];
+      if (fc) { if (pr[1] === 'nome') { fc.nome = t.value; if (isChange) { touchP(); save(); setTimeout(renderOrc, 0); } } else { var v6 = parseFloat(t.value); if (!isNaN(v6) && v6 >= 0 && isChange) { fc[pr[1]] = pr[1] === 'qtd' ? Math.max(1, Math.round(v6)) : v6; touchP(); save(); setTimeout(renderOrc, 0); } } }
+    }
     else if ((k = t.getAttribute('data-cf'))) { var v2 = parseFloat(t.value); if (!isNaN(v2) && isChange) { p.cfg.fix[k] = v2; touchP(); save(); setTimeout(renderOrc, 0); } }
     else if ((k = t.getAttribute('data-pc'))) { var v4 = parseFloat(t.value); if (!isNaN(v4) && isChange) { p.cfg.precoCor[k] = v4; touchP(); save(); setTimeout(renderOrc, 0); } }
     else if ((k = t.getAttribute('data-qc'))) { var v5 = parseInt(t.value, 10); if (!isNaN(v5) && v5 >= 0 && isChange) { p.cfg.chapasQtd[k] = v5; touchP(); save(); setTimeout(renderOrc, 0); } }
