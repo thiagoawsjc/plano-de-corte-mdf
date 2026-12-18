@@ -861,7 +861,7 @@ $('#projOpen').onclick=async function(){
   if(!ready()){toast('Entre na sua conta para ver seus projetos');return}
   el.innerHTML='<div class="note" style="margin-top:10px">Carregando…</div>';
   try{
-    var snap=await col().get(),rows=snap.docs.map(function(d){var o=d.data()||{};return {id:d.id,name:o.name||'Sem nome',updated:o.updated||0}}).sort(function(a,b){return b.updated-a.updated});
+    var snap=await col().get(),rows=snap.docs.filter(function(d){return d.id.indexOf('mc-')!==0}).map(function(d){var o=d.data()||{};return {id:d.id,name:o.name||'Sem nome',updated:o.updated||0}}).sort(function(a,b){return b.updated-a.updated});
     el.innerHTML=rows.length?'<div class="plist">'+rows.map(function(r){return '<div class="pr"><div><b>'+esc(r.name)+'</b><small>Salvo em '+esc(new Date(r.updated).toLocaleString('pt-BR'))+'</small></div><div class="acts"><button class="btn sm" data-open="'+esc(r.id)+'">Abrir</button><button class="btn del sm" data-delp="'+esc(r.id)+'">Excluir</button></div></div>'}).join('')+'</div>':'<div class="note" style="margin-top:10px">Você ainda não salvou nenhum projeto.</div>';
   }catch(e){el.innerHTML='<div class="warn" style="margin-top:10px">Não foi possível carregar seus projetos.</div>'}
 };
@@ -892,7 +892,7 @@ function setAcctUi(){
 /* Backup: exporta todos os projetos da conta num arquivo .json e importa de volta (ex.: projetos salvos em outra conta). */
 $('#bkExport').onclick=async function(){
   if(!ready()){toast('Entre na sua conta para exportar');return}
-  try{var snap=await col().get(),list=snap.docs.map(function(d){var o=d.data()||{};return {id:d.id,name:o.name||'',updated:o.updated||0,data:o.data||{}}});
+  try{var snap=await col().get(),list=snap.docs.filter(function(d){return d.id.indexOf('mc-')!==0}).map(function(d){var o=d.data()||{};return {id:d.id,name:o.name||'',updated:o.updated||0,data:o.data||{}}});
     var blob=new Blob([JSON.stringify({app:'plano-corte-mdf',versao:1,projetos:list})],{type:'application/json'});
     await saveFile('Plano de corte - backup.json',blob);
   }catch(e){toast('Não foi possível exportar')}

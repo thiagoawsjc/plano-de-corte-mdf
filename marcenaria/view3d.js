@@ -6,7 +6,7 @@
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
   var mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
-  var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro;
+  var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
   /* ---------- textura de madeira ---------- */
   function woodTex(f) {
@@ -100,7 +100,7 @@
     groups = {};
   }
   function bounds() {
-    var mx = 900, my = 1000;
+    var mx = room ? room.W : 900, my = room ? room.H : 1000;
     mods.forEach(function (m) { mx = Math.max(mx, m.x + m.W); my = Math.max(my, m.y + m.H); });
     return { x: mx, y: my };
   }
@@ -134,6 +134,55 @@
     grid.position.set((b.x / 2) * S, 0.0, 6);
     if (!userCam) fit();
   };
+  /* ---------- ambiente: piso, paredes e aberturas ---------- */
+  function disposeRoom() {
+    if (!roomGroup) return;
+    scene.remove(roomGroup);
+    roomGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+    roomGroup = null;
+  }
+  V.setRoom = function (r) {
+    if (!ok) return;
+    disposeRoom();
+    room = (r && r.on) ? r : null;
+    wall.visible = !room; floor.visible = !room; grid.visible = !room;
+    if (!room) return;
+    var W = r.W * S, Dp = r.D * S, H = r.H * S;
+    roomGroup = new THREE.Group();
+    var wm = new THREE.MeshStandardMaterial({ color: new THREE.Color(r.parede || '#e6dfd2'), roughness: 1 });
+    var fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(r.piso || '#c9a97a'), roughness: 0.9 });
+    var fl = new THREE.Mesh(new THREE.PlaneGeometry(W, Dp), fm);
+    fl.rotation.x = -Math.PI / 2; fl.position.set(W / 2, -0.01, Dp / 2); roomGroup.add(fl);
+    var sh = new THREE.Shape();
+    sh.moveTo(0, 0); sh.lineTo(W, 0); sh.lineTo(W, H); sh.lineTo(0, H); sh.lineTo(0, 0);
+    var frames = [];
+    (r.ab || []).forEach(function (a) {
+      var x0 = Math.max(0, a.x * S), x1 = Math.min(W, (a.x + a.w) * S), y0 = Math.max(0, a.y * S), y1 = Math.min(H, (a.y + a.h) * S);
+      if (x1 - x0 < 0.1 || y1 - y0 < 0.1) return;
+      var h = new THREE.Path();
+      h.moveTo(x0, y0); h.lineTo(x0, y1); h.lineTo(x1, y1); h.lineTo(x1, y0); h.lineTo(x0, y0);
+      sh.holes.push(h); frames.push([a, x0, x1, y0, y1]);
+    });
+    var bw = new THREE.Mesh(new THREE.ShapeGeometry(sh), wm); bw.position.z = -0.01; roomGroup.add(bw);
+    frames.forEach(function (f) {
+      var a = f[0], x0 = f[1], x1 = f[2], y0 = f[3], y1 = f[4];
+      var pts = [new THREE.Vector3(x0, y0, 0.01), new THREE.Vector3(x1, y0, 0.01), new THREE.Vector3(x1, y1, 0.01), new THREE.Vector3(x0, y1, 0.01)];
+      roomGroup.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4a3a2a })));
+      var leaf = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0),
+        a.tipo === 'porta' ? new THREE.MeshStandardMaterial({ color: 0x9a6a38, roughness: 0.8 }) : new THREE.MeshBasicMaterial({ color: 0xbcd8ea, transparent: true, opacity: 0.5 }));
+      leaf.position.set((x0 + x1) / 2, (y0 + y1) / 2, a.tipo === 'porta' ? 0.005 : -0.03); roomGroup.add(leaf);
+    });
+    if (r.esq) {
+      var lw = new THREE.Mesh(new THREE.PlaneGeometry(Dp, H), wm);
+      lw.rotation.y = Math.PI / 2; lw.position.set(0, H / 2, Dp / 2); roomGroup.add(lw);
+    }
+    if (r.dir) {
+      var rw = new THREE.Mesh(new THREE.PlaneGeometry(Dp, H), wm);
+      rw.rotation.y = -Math.PI / 2; rw.position.set(W, H / 2, Dp / 2); roomGroup.add(rw);
+    }
+    scene.add(roomGroup);
+  };
+
   function placeGroup(g, m, info) {
     g.position.set((m.x + m.W / 2) * S, m.y * S, (m.D / 2 + info.backExtra) * S);
   }
@@ -262,7 +311,7 @@
       return renderer.domElement.toDataURL('image/jpeg', 0.92);
     } catch (e) { return ''; }
     finally {
-      grid.visible = true; renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(pr);
+      grid.visible = !room; renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(pr);
       if (cw && chh) { renderer.setSize(cw, chh, false); camera.aspect = cw / chh; camera.updateProjectionMatrix(); }
       cam.th = save.th; cam.ph = save.ph; cam.dist = save.dist; cam.tx = save.tx; cam.ty = save.ty; cam.tz = save.tz; userCam = save.u;
     }

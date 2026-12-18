@@ -75,10 +75,10 @@
   };
 
   /* ---------- tamponamento: chapa inteira se exposto, sarrafo se encosta ---------- */
-  function resolveTamp(mode, m, side, all, paredeDir) {
+  function resolveTamp(mode, m, side, all, walls) {
     if (!mode || mode === 'sem') return null;
     if (mode === 'chapa' || mode === 'sarrafo') return mode;
-    var wall = side === 'esq' ? m.x <= 20 : (paredeDir > 0 && Math.abs(m.x + m.W - paredeDir) <= 20);
+    var wall = side === 'esq' ? (walls.esq && m.x <= 20) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 20);
     var nb = all.some(function (o) {
       if (o.id === m.id) return false;
       var yOver = o.y < m.y + m.H && o.y + o.H > m.y;
@@ -87,15 +87,16 @@
     });
     return (wall || nb) ? 'sarrafo' : 'chapa';
   }
-  MC.tampInfo = function (m, all, paredeDir) {
-    return { esq: resolveTamp(m.tampEsq, m, 'esq', all, paredeDir), dir: resolveTamp(m.tampDir, m, 'dir', all, paredeDir) };
+  /* walls: { esq: há parede à esquerda (em x = 0), dir: posição x da parede da direita, 0 se não houver } */
+  MC.tampInfo = function (m, all, walls) {
+    return { esq: resolveTamp(m.tampEsq, m, 'esq', all, walls), dir: resolveTamp(m.tampDir, m, 'dir', all, walls) };
   };
 
   /* ---------- peças de um módulo ----------
      Coordenadas locais: x e z centrados no módulo, y a partir do chão do módulo. */
-  MC.buildPieces = function (m, all, paredeDir) {
+  MC.buildPieces = function (m, all, walls) {
     var W = m.W, H = m.H, D = m.D, out = [];
-    var tp = MC.tampInfo(m, all, paredeDir), tE = tp.esq, tD = tp.dir;
+    var tp = MC.tampInfo(m, all, walls), tE = tp.esq, tD = tp.dir;
     var Wc = W - (tE ? T : 0) - (tD ? T : 0);
     var dx = ((tE ? T : 0) - (tD ? T : 0)) / 2;
     var hb = m.base === 'nenhum' ? 0 : Math.max(0, Math.min(m.hb || 0, H - 200));

@@ -2,7 +2,7 @@
 (function () {
   var MC = window.MC, V = MC.view;
   var KEY = 'marc3d-v1';
-  var S = { clientes: [], projetos: [], sel: { c: null, p: null }, seq: 1 };
+  var S = { clientes: [], projetos: [], sel: { c: null, p: null }, seq: 1, del: {} };
   var selMod = null, D = null, screen = 'clientes', prevImg = '';
   var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -13,28 +13,61 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function uid() { return Math.random().toString(36).slice(2, 9); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  MC.toast = function (t) { toast(t); };
   function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2600); }
   function hslCss(i) { return 'hsl(' + ((i * 47 + 20) % 360) + ',45%,70%)'; }
 
   /* ---------- dados ---------- */
+  function ambDef() {
+    return { on: false, W: 3500, D: 2800, H: 2600, esq: true, dir: true, parede: '#e6dfd2', piso: '#c9a97a', ab: [] };
+  }
   function load() {
-    try { var j = localStorage.getItem(KEY); if (j) { var o = JSON.parse(j); S.clientes = o.clientes || []; S.projetos = o.projetos || []; S.sel = o.sel || S.sel; S.seq = o.seq || 1; } } catch (e) {}
+    try { var j = localStorage.getItem(KEY); if (j) { var o = JSON.parse(j); S.clientes = o.clientes || []; S.projetos = o.projetos || []; S.sel = o.sel || S.sel; S.seq = o.seq || 1; S.del = o.del || {}; } } catch (e) {}
+    norm();
+  }
+  function norm() {
+    S.del = S.del || {};
     S.projetos.forEach(function (p) {
+      p.amb = Object.assign(ambDef(), p.amb || {}); p.amb.ab = p.amb.ab || [];
       var d = clone(MC.DEFAULT_CFG); p.cfg = Object.assign(d, p.cfg || {}); p.cfg.fix = Object.assign(clone(MC.DEFAULT_CFG.fix), (p.cfg && p.cfg.fix) || {});
       p.modulos = p.modulos || [];
       p.modulos.forEach(function (m) { var b = MC.novoModulo(m.tipo || 'balcao', 0, 0, m.id); Object.keys(b).forEach(function (k) { if (m[k] == null) m[k] = b[k]; }); });
     });
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (MC.cloud && MC.cloud.changed) MC.cloud.changed(); }
+  function touchP() { var p = proj(); if (p) p.upd = Date.now(); }
+  /* junta os dados da conta com os do aparelho: vale o item alterado por último; exclusões valem se forem mais novas */
+  function merge(r) {
+    r = r || {};
+    var del = {}; [r.del || {}, S.del || {}].forEach(function (d) { Object.keys(d).forEach(function (k) { del[k] = Math.max(del[k] || 0, d[k]); }); });
+    function both(a, b) {
+      var map = {}, ord = [];
+      (a || []).concat(b || []).forEach(function (x) {
+        var l = map[x.id];
+        if (!l) { map[x.id] = x; ord.push(x.id); } else if ((x.upd || 0) > (l.upd || 0)) map[x.id] = x;
+      });
+      return ord.map(function (k) { return map[k]; }).filter(function (x) { return !(del[x.id] && del[x.id] >= (x.upd || 0)); });
+    }
+    S.clientes = both(S.clientes, r.clientes); S.projetos = both(S.projetos, r.projetos);
+    S.seq = Math.max(S.seq || 1, r.seq || 1); S.del = del;
+    norm();
+    if (S.sel.c && !cli(S.sel.c)) S.sel.c = null;
+    if (S.sel.p && !proj()) S.sel.p = null;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    go(screen);
+  }
   function proj() { for (var i = 0; i < S.projetos.length; i++) if (S.projetos[i].id === S.sel.p) return S.projetos[i]; return null; }
   function cli(id) { id = id === undefined ? S.sel.c : id; for (var i = 0; i < S.clientes.length; i++) if (S.clientes[i].id === id) return S.clientes[i]; return null; }
   function curMod() { var p = proj(); if (!p) return null; for (var i = 0; i < p.modulos.length; i++) if (p.modulos[i].id === selMod) return p.modulos[i]; return null; }
 
+  function wallsOf(p) {
+    return p.amb && p.amb.on ? { esq: !!p.amb.esq, dir: p.amb.dir ? p.amb.W : 0 } : { esq: true, dir: p.paredeDir || 0 };
+  }
   function derive() {
     var p = proj(); D = null; if (!p) return;
-    var infos = {}, all = [];
+    var infos = {}, all = [], walls = wallsOf(p);
     p.modulos.forEach(function (m, mi) {
-      var inf = MC.buildPieces(m, p.modulos, p.paredeDir || 0); infos[m.id] = inf;
+      var inf = MC.buildPieces(m, p.modulos, walls); infos[m.id] = inf;
       inf.pieces.forEach(function (pc) { pc.mi = mi; all.push(pc); });
     });
     var c = p.cfg;
@@ -45,6 +78,17 @@
     for (var i = 0; i < p.modulos.length; i++) for (var j = i + 1; j < p.modulos.length; j++) {
       var a = p.modulos[i], b = p.modulos[j];
       if (a.x < b.x + b.W && b.x < a.x + a.W && a.y < b.y + b.H && b.y < a.y + a.H) D.over.push([a, b]);
+    }
+    D.warn = []; D.walls = walls;
+    if (p.amb.on) {
+      p.modulos.forEach(function (m) {
+        if (m.x + m.W > p.amb.W + 1) D.warn.push(m.nome + ' passa da parede da direita.');
+        if (m.y + m.H > p.amb.H + 1) D.warn.push(m.nome + ' passa do teto.');
+        if (m.D > p.amb.D) D.warn.push(m.nome + ' é mais fundo que o ambiente.');
+        p.amb.ab.forEach(function (ab) {
+          if (m.x < ab.x + ab.w && ab.x < m.x + m.W && m.y < ab.y + ab.h && ab.y < m.y + m.H) D.warn.push(m.nome + ' cobre ' + (ab.tipo === 'porta' ? 'a porta' : 'a janela') + '.');
+        });
+      });
     }
   }
 
@@ -96,11 +140,11 @@
     if (!nome) { toast('Digite o nome do cliente'); return; }
     var c = cli();
     if (!c) { c = { id: uid() }; S.clientes.push(c); S.sel.c = c.id; S.sel.p = null; selMod = null; }
-    c.nome = nome; c.tel = $('#cf-tel').value.trim(); c.email = $('#cf-email').value.trim(); c.end = $('#cf-end').value.trim(); c.obs = $('#cf-obs').value.trim();
+    c.upd = Date.now(); c.nome = nome; c.tel = $('#cf-tel').value.trim(); c.email = $('#cf-email').value.trim(); c.end = $('#cf-end').value.trim(); c.obs = $('#cf-obs').value.trim();
     save(); toast('Cliente salvo'); renderClientes(); renderCtx();
   }
   function projNew(nome, clienteId) {
-    var p = { id: uid(), clienteId: clienteId, nome: nome, modulos: [], cfg: clone(MC.DEFAULT_CFG), paredeDir: 0, num: S.seq++, criado: new Date().toISOString() };
+    var p = { id: uid(), clienteId: clienteId, nome: nome, modulos: [], cfg: clone(MC.DEFAULT_CFG), paredeDir: 0, num: S.seq++, criado: new Date().toISOString(), upd: Date.now(), amb: ambDef() };
     var last = S.projetos[S.projetos.length - 1]; if (last) { p.cfg.empresa = last.cfg.empresa; p.cfg.margem = last.cfg.margem; }
     S.projetos.push(p); S.sel.p = p.id; selMod = null; save(); return p;
   }
@@ -112,11 +156,10 @@
     $('#noProj').hidden = !!p; $('#modWrap').hidden = !p;
     if (!p) { needProj('#noProj'); $('#noProj').hidden = false; return; }
     $('#presetBar').innerHTML = PRESET_ORDER.map(function (x) { return '<button class="chip" data-act="preset" data-t="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('');
-    $('#paredeDir').value = p.paredeDir || '';
-    derive(); refresh3D(); renderChips(); renderForm();
+    derive(); refresh3D(); renderChips(); renderForm(); renderAmb();
     setTimeout(V.resize, 30);
   }
-  function refresh3D() { var p = proj(); if (p && V.ok()) V.update(p.modulos, D.infos, selMod, p.paredeDir || 0); }
+  function refresh3D() { var p = proj(); if (p && V.ok()) { V.setRoom(p.amb.on ? p.amb : null); V.update(p.modulos, D.infos, selMod, D.walls.dir); } }
   function renderChips() {
     var p = proj(); if (!p) return;
     var bad = {}; D.over.forEach(function (o) { bad[o[0].id] = 1; bad[o[1].id] = 1; });
@@ -124,8 +167,10 @@
       return '<button class="chip' + (m.id === selMod ? ' on' : '') + (bad[m.id] ? ' bad' : '') + '" data-act="mod-sel" data-id="' + m.id + '">' + esc(m.nome) + '</button>';
     }).join('') || '<span class="help">Toque em um tipo acima para adicionar o primeiro módulo.</span>';
     var w = $('#warn');
-    if (D.over.length) { w.hidden = false; w.textContent = 'Módulos sobrepostos: ' + D.over.map(function (o) { return o[0].nome + ' e ' + o[1].nome; }).join('; ') + '. Mova um deles.'; }
-    else w.hidden = true;
+    var msgs = [];
+    if (D.over.length) msgs.push('Módulos sobrepostos: ' + D.over.map(function (o) { return o[0].nome + ' e ' + o[1].nome; }).join('; ') + '. Mova um deles.');
+    D.warn.forEach(function (t) { msgs.push(t); });
+    w.hidden = !msgs.length; w.innerHTML = msgs.map(esc).join('<br>');
   }
   function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
   function numF(k, label, m, extra) {
@@ -173,9 +218,10 @@
     if (e) e.textContent = t(inf.tE, m.tampEsq); if (d) d.textContent = t(inf.tD, m.tampDir);
   }
   function after(rerenderForm) {
-    save(); derive(); refresh3D(); renderChips(); tampTxt();
+    touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt();
     if (rerenderForm) renderForm();
   }
+  function selectMod(id) { selMod = id; refresh3D(); renderChips(); renderForm(); }
   function setField(m, k, raw, isChange) {
     var el = $('#modForm [data-k="' + k + '"]');
     if (LIM[k]) {
@@ -195,6 +241,54 @@
     p.modulos.forEach(function (m) { if (m.y < pre.y + pre.H && m.y + m.H > pre.y) x = Math.max(x, m.x + m.W); });
     var m = MC.novoModulo(tipo, n, x, uid());
     p.modulos.push(m); selMod = m.id; after(true);
+  }
+
+
+  /* ---------- ambiente: paredes, piso, janelas e portas ---------- */
+  var ALIM = { W: [1000, 15000], D: [1000, 15000], H: [2000, 4000] };
+  var FLIM = { x: [0, 15000], w: [200, 15000], h: [200, 4000], y: [0, 4000] };
+  var PAREDES = [['#efece6', 'Branco'], ['#e0d3bd', 'Areia'], ['#cfd0cf', 'Cinza claro'], ['#c9d3c2', 'Verde sálvia'], ['#cddbe3', 'Azul claro']];
+  var PISOS = [['#c9a97a', 'Madeira clara'], ['#7a5a3a', 'Madeira escura'], ['#aeb0b2', 'Porcelanato cinza'], ['#9a9894', 'Cimento queimado']];
+  function renderAmb() {
+    var p = proj(), box = $('#ambBox'); if (!p || !box) return;
+    var a = p.amb;
+    function nf(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + ALIM[k][0] + '" max="' + ALIM[k][1] + '" data-a="' + k + '" value="' + a[k] + '"></label>'; }
+    var h = '<summary>Ambiente: piso, paredes, janelas e portas</summary><div class="ambin">' +
+      '<label class="ck"><input type="checkbox" data-a="on"' + (a.on ? ' checked' : '') + '> Mostrar o ambiente (paredes e piso)</label>';
+    if (a.on) {
+      h += '<div class="grid" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
+        '<div class="bar"><label class="ck"><input type="checkbox" data-a="esq"' + (a.esq ? ' checked' : '') + '> Parede à esquerda</label>' +
+        '<label class="ck"><input type="checkbox" data-a="dir"' + (a.dir ? ' checked' : '') + '> Parede à direita</label></div>' +
+        '<div class="grid"><label class="f">Cor da parede<select data-a="parede">' + opts(PAREDES, a.parede) + '</select></label>' +
+        '<label class="f">Piso<select data-a="piso">' + opts(PISOS, a.piso) + '</select></label></div>' +
+        '<h3>Janelas e portas na parede do fundo</h3>';
+      a.ab.forEach(function (ab, i) {
+        function ff(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + FLIM[k][0] + '" max="' + FLIM[k][1] + '" data-f="' + k + '" data-i="' + i + '" value="' + ab[k] + '"></label>'; }
+        h += '<div class="abx"><b>' + (ab.tipo === 'porta' ? 'Porta' : 'Janela') + ' ' + (i + 1) + '</b><div class="grid">' + ff('x', 'Distância da parede esquerda (mm)') + ff('w', 'Largura (mm)') + ff('h', 'Altura (mm)') + ff('y', ab.tipo === 'porta' ? 'Altura do chão (mm)' : 'Peitoril: altura do chão (mm)') + '</div>' +
+          '<button class="btn del sm" data-act="ab-del" data-id="' + i + '">Remover</button></div>';
+      });
+      h += '<div class="bar"><button class="btn sec sm" data-act="ab-add" data-t="janela">+ Janela</button><button class="btn sec sm" data-act="ab-add" data-t="porta">+ Porta</button></div>' +
+        '<p class="help">Os módulos ficam encostados na parede do fundo. A parede da esquerda fica em 0 mm. O tamponamento automático usa as paredes marcadas aqui. O 3D avisa se um módulo cobrir uma janela ou porta.</p>';
+    } else h += '<p class="help">Desligado, o 3D mostra só uma parede e um piso de apoio.</p>';
+    box.innerHTML = h + '</div>';
+  }
+  function ambAfter(re) { touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt(); if (re) renderAmb(); }
+  function ambSet(t, isChange) {
+    var p = proj(), a = p.amb, k = t.getAttribute('data-a');
+    if (t.type === 'checkbox') { a[k] = t.checked; ambAfter(true); return; }
+    if (ALIM[k]) {
+      var v = parseFloat(t.value); if (isNaN(v)) return;
+      if (v < ALIM[k][0] || v > ALIM[k][1]) { if (!isChange) return; v = Math.max(ALIM[k][0], Math.min(ALIM[k][1], v)); t.value = v; }
+      a[k] = Math.round(v); ambAfter(false); return;
+    }
+    a[k] = t.value; ambAfter(false);
+  }
+  function abSet(t, isChange) {
+    var p = proj(), ab = p.amb.ab[parseInt(t.getAttribute('data-i'), 10)], k = t.getAttribute('data-f');
+    if (!ab || !FLIM[k]) return;
+    var v = parseFloat(t.value); if (isNaN(v)) return;
+    if (v < FLIM[k][0] || v > FLIM[k][1]) { if (!isChange) return; v = Math.max(FLIM[k][0], Math.min(FLIM[k][1], v)); t.value = v; }
+    ab[k] = Math.round(v); ambAfter(false);
   }
 
   /* ---------- tela Plano de corte ---------- */
@@ -317,6 +411,8 @@
     else if (a === 'cli-save') cliSave();
     else if (a === 'cli-new') { S.sel.c = null; S.sel.p = null; selMod = null; renderClientes(); renderCtx(); }
     else if (a === 'cli-del') arm(b, 'Toque de novo para excluir', function () {
+      var t0 = Date.now(); S.del[S.sel.c] = t0;
+      S.projetos.forEach(function (x) { if (x.clienteId === S.sel.c) S.del[x.id] = t0; });
       S.projetos = S.projetos.filter(function (x) { return x.clienteId !== S.sel.c; });
       S.clientes = S.clientes.filter(function (x) { return x.id !== S.sel.c; }); S.sel.c = null; S.sel.p = null; selMod = null; save(); renderClientes(); renderCtx();
     });
@@ -326,13 +422,19 @@
     }
     else if (a === 'proj-quick') { projNew('Projeto rápido', S.sel.c || null); go('modulos'); }
     else if (a === 'proj-sel') { S.sel.p = id; selMod = null; save(); go('modulos'); }
-    else if (a === 'proj-del') { e.stopPropagation(); arm(b, 'Confirmar', function () { S.projetos = S.projetos.filter(function (x) { return x.id !== id; }); if (S.sel.p === id) S.sel.p = null; save(); renderClientes(); renderCtx(); }); }
+    else if (a === 'proj-del') { e.stopPropagation(); arm(b, 'Confirmar', function () { S.del[id] = Date.now(); S.projetos = S.projetos.filter(function (x) { return x.id !== id; }); if (S.sel.p === id) S.sel.p = null; save(); renderClientes(); renderCtx(); }); }
     else if (a === 'preset') addModule(b.getAttribute('data-t'));
-    else if (a === 'mod-sel') { selMod = id; after(true); }
+    else if (a === 'mod-sel') selectMod(id);
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
     else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
     else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
     else if (a === 'pux') { m = curMod(); if (m) { m[b.getAttribute('data-k')] = id; after(true); } }
+    else if (a === 'ab-add') {
+      p = proj(); var tp = b.getAttribute('data-t'), am = p.amb;
+      am.ab.push(tp === 'porta' ? { tipo: 'porta', x: 200, w: 800, h: 2100, y: 0 } : { tipo: 'janela', x: Math.min(1000, am.W - 1300), w: 1200, h: 1100, y: 900 });
+      ambAfter(true);
+    }
+    else if (a === 'ab-del') { p = proj(); p.amb.ab.splice(parseInt(id, 10), 1); ambAfter(true); }
     else if (a === 'pdf-go') pdfGo();
     else if (a === 'pdf-prev') renderPdf();
     else if (a === 'backup') {
@@ -344,16 +446,17 @@
     var t = e.target, k, m;
     if ((k = t.getAttribute('data-k')) && (m = curMod())) { setField(m, k, t.type === 'checkbox' ? t.checked : t.value, isChange); return; }
     var p = proj(); if (!p) return;
-    if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; save(); renderOrc(); } }
-    else if ((k = t.getAttribute('data-cf'))) { var v2 = parseFloat(t.value); if (!isNaN(v2) && isChange) { p.cfg.fix[k] = v2; save(); renderOrc(); } }
-    else if ((k = t.getAttribute('data-cp'))) { var v3 = parseFloat(t.value); if (!isNaN(v3) && isChange) { p.cfg.puxPreco[k] = v3; save(); renderOrc(); } }
+    if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }
+    if ((k = t.getAttribute('data-f'))) { abSet(t, isChange); return; }
+    if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; touchP(); save(); renderOrc(); } }
+    else if ((k = t.getAttribute('data-cf'))) { var v2 = parseFloat(t.value); if (!isNaN(v2) && isChange) { p.cfg.fix[k] = v2; touchP(); save(); renderOrc(); } }
+    else if ((k = t.getAttribute('data-cp'))) { var v3 = parseFloat(t.value); if (!isNaN(v3) && isChange) { p.cfg.puxPreco[k] = v3; touchP(); save(); renderOrc(); } }
     else if ((k = t.getAttribute('data-p'))) {
-      p.cfg[k] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? (parseFloat(t.value) || 1) : t.value); save();
+      p.cfg[k] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? (parseFloat(t.value) || 1) : t.value); touchP(); save();
     }
   }
   document.addEventListener('input', function (e) { onField(e, false); });
   document.addEventListener('change', function (e) {
-    if (e.target.id === 'paredeDir') { var p = proj(); if (p) { p.paredeDir = Math.max(0, parseInt(e.target.value, 10) || 0); after(false); } return; }
     onField(e, true);
   });
   $('#btnReset').addEventListener('click', function () { V.resetCamera(); });
@@ -361,7 +464,7 @@
   /* ---------- início ---------- */
   load();
   V.init($('#stage'), {
-    select: function (id) { selMod = id; after(true); },
+    select: function (id) { selectMod(id); },
     move: function (id, x, y, fin) {
       var xi = $('#modForm [data-k="x"]'), yi = $('#modForm [data-k="y"]');
       if (id === selMod) { if (xi) xi.value = x; if (yi) yi.value = y; }
@@ -370,4 +473,5 @@
   });
   if (S.sel.p && !proj()) S.sel.p = null;
   go(proj() ? 'modulos' : 'clientes');
+  MC.cloud.init({ get: function () { return S; }, merge: merge });
 })();

@@ -17,6 +17,7 @@
     </div>
     <a class="lnk" href="../">Plano de corte simples</a>
   </header>
+  <div class="acctrow" id="acct"><p class="sub" id="acctTxt">Verificando sua conta…</p><button class="btn sm" id="loginBtn" type="button" hidden>Entrar com Google</button><button class="btn sec sm" id="logoutBtn" type="button" hidden>Sair</button></div>
 
   <nav id="nav" aria-label="Telas">
     <button data-s="clientes" class="on">Clientes</button>
@@ -39,10 +40,8 @@
         <div class="stage" id="stage"><div class="hint">toque no módulo para selecionar · arraste com um dedo para mover · pinça para zoom · arraste no vazio para girar</div></div>
         <div class="bar">
           <button class="btn sec sm" id="btnReset">Recentralizar vista</button>
-          <label class="inl">Largura da parede (mm)
-            <input id="paredeDir" type="number" inputmode="numeric" min="0" step="1" placeholder="opcional">
-          </label>
         </div>
+        <details class="amb" id="ambBox"></details>
         <div id="warn" class="warn" hidden></div>
         <div class="chips" id="modChips"></div>
       </div>
@@ -60,7 +59,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="model.js"></script>
 <script src="view3d.js"></script>
+<script src="../firebase-config.js?v=3"></script>
 <script src="pdf.js"></script>
+<script src="acct.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
