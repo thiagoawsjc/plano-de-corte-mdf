@@ -383,13 +383,13 @@
       return;
     }
     if (ids.length > 2) return;
-    if (e.button === 2 || e.button === 1 || e.shiftKey || panMode) { gesture = { type: 'pan' }; e.preventDefault(); return; }
-    var hit = pick(e);
+    var hit = pick(e), mouse = e.pointerType === 'mouse';
+    if (mouse && (e.button === 1 || e.button === 2 || e.shiftKey)) { gesture = { type: 'orbit', hit: null, noSel: true }; e.preventDefault(); return; }
     if (moveOn && hit && hit === selId && !(modById(hit) || {}).lock) {
       var m = modById(hit), info = infos[hit], p0 = planeHit(e, m, info);
       if (p0) { gesture = { type: 'move', id: hit, p0: p0, x0: m.x, y0: m.y, last: null }; return; }
     }
-    gesture = { type: 'orbit', hit: hit };
+    gesture = { type: (mouse || panMode) ? 'pan' : 'orbit', hit: hit };
   }
   function move(e) {
     var p = ptrs[e.pointerId]; if (!p) return;
@@ -413,7 +413,7 @@
       placeGroup(groups[m.id], m, info);
       if (cb.move) cb.move(m.id, m.x, m.y, false);
     } else if (gesture.type === 'pan') {
-      panBy(ddx, ddy);
+      if (p.moved) panBy(ddx, ddy);
     } else if (gesture.type === 'orbit' && p.moved) {
       userCam = true;
       cam.th -= ddx * 0.008; cam.ph = Math.max(0.25, Math.min(1.6, cam.ph - ddy * 0.006));
@@ -423,7 +423,7 @@
     var p = ptrs[e.pointerId]; delete ptrs[e.pointerId];
     var left = Object.keys(ptrs).length;
     if (gesture && gesture.type === 'move' && left === 0) { if (cb.move) cb.move(gesture.id, modById(gesture.id).x, modById(gesture.id).y, true); }
-    else if (gesture && gesture.type === 'orbit' && p && !p.moved && left === 0) { if (cb.select) cb.select(gesture.hit || null); }
+    else if (gesture && (gesture.type === 'orbit' || gesture.type === 'pan') && !gesture.noSel && p && !p.moved && left === 0) { if (cb.select) cb.select(gesture.hit || null); }
     if (left === 0) gesture = null;
     else if (gesture && gesture.type === 'pinch') gesture = null;
   }
