@@ -1,0 +1,342 @@
+/* Modelo do móvel: presets, acabamentos, peças de cada módulo, plano de corte e orçamento.
+   Todas as medidas em milímetros. */
+(function () {
+  var MC = window.MC = window.MC || {};
+  var T = 15;            // espessura do MDF
+  var FUNDO = 6;         // espessura do fundo
+  MC.T = T; MC.FUNDO = FUNDO;
+
+  /* ---------- acabamentos amadeirados ---------- */
+  MC.FINISHES = [
+    { id: 'carvalho', nome: 'Carvalho', cor: '#c8a06a', veio: '#a47c48', madeira: true },
+    { id: 'carvalho-claro', nome: 'Carvalho claro', cor: '#dcc39b', veio: '#bb9c6c', madeira: true },
+    { id: 'freijo', nome: 'Freijó', cor: '#b98a55', veio: '#946838', madeira: true },
+    { id: 'cumaru', nome: 'Cumaru', cor: '#9a6a38', veio: '#764d24', madeira: true },
+    { id: 'nogueira', nome: 'Nogueira', cor: '#7b5334', veio: '#5a3822', madeira: true },
+    { id: 'imbuia', nome: 'Imbuia', cor: '#4f3424', veio: '#35221a', madeira: true },
+    { id: 'branco', nome: 'Branco', cor: '#ecebe6', veio: '#ecebe6', madeira: false },
+    { id: 'cinza', nome: 'Cinza', cor: '#8f9598', veio: '#8f9598', madeira: false },
+    { id: 'grafite', nome: 'Grafite', cor: '#3b4247', veio: '#3b4247', madeira: false }
+  ];
+  MC.finish = function (id) {
+    for (var i = 0; i < MC.FINISHES.length; i++) if (MC.FINISHES[i].id === id) return MC.FINISHES[i];
+    return MC.FINISHES[0];
+  };
+
+  /* ---------- puxadores (tipos citados em lojas e guias de marcenaria) ---------- */
+  MC.PUXADORES = [
+    { id: 'alca', nome: 'Alça', un: 'un', preco: 22, txt: 'Barra aparafusada. Pegada firme, comum em cozinhas.' },
+    { id: 'alca-longa', nome: 'Alça longa', un: 'un', preco: 55, txt: 'Barra comprida, acompanha boa parte da porta ou gaveta.' },
+    { id: 'gola', nome: 'Gola (perfil)', un: 'm', preco: 38, txt: 'Perfil de alumínio na borda, sem peça saliente. Preço por metro.' },
+    { id: 'cava', nome: 'Cava', un: 'un', preco: 16, txt: 'Embutido na frente, com recorte para os dedos. Visual limpo.' },
+    { id: 'concha', nome: 'Concha', un: 'un', preco: 18, txt: 'Formato de concha, muito usado em gavetas.' },
+    { id: 'bolinha', nome: 'Bolinha', un: 'un', preco: 9, txt: 'Botão pequeno e redondo, para portas e gavetas leves.' },
+    { id: 'chanfro', nome: 'Chanfro', un: 'm', preco: 6, txt: 'Corte inclinado na própria borda da frente. Preço de usinagem por metro.' },
+    { id: 'toque', nome: 'Toque (push)', un: 'un', preco: 28, txt: 'Sem puxador: aperta e solta para abrir. Mola ou amortecedor.' }
+  ];
+  MC.puxador = function (id) {
+    for (var i = 0; i < MC.PUXADORES.length; i++) if (MC.PUXADORES[i].id === id) return MC.PUXADORES[i];
+    return MC.PUXADORES[0];
+  };
+
+  /* ---------- presets de módulo ---------- */
+  MC.PRESETS = {
+    balcao: { nome: 'Balcão', tipo: 'balcao', W: 800, H: 850, D: 550, portas: 2, gavetas: 0, prateleiras: 1, y: 0, fundoTipo: 'sobreposto', base: 'pes', hb: 100 },
+    aereo: { nome: 'Aéreo', tipo: 'aereo', W: 800, H: 700, D: 330, portas: 2, gavetas: 0, prateleiras: 1, y: 1450, fundoTipo: 'embutido', base: 'nenhum', hb: 0 },
+    alto: { nome: 'Armário alto', tipo: 'alto', W: 600, H: 2100, D: 550, portas: 2, gavetas: 0, prateleiras: 4, y: 0, fundoTipo: 'embutido', base: 'pes', hb: 100 },
+    guardaroupa: { nome: 'Guarda-roupa', tipo: 'guardaroupa', W: 1000, H: 2400, D: 600, portas: 2, gavetas: 3, prateleiras: 3, y: 0, fundoTipo: 'embutido', base: 'rodape', hb: 100 },
+    gaveteiro: { nome: 'Gaveteiro', tipo: 'gaveteiro', W: 450, H: 700, D: 550, portas: 0, gavetas: 4, prateleiras: 0, y: 0, fundoTipo: 'sobreposto', base: 'pes', hb: 100 }
+  };
+
+  MC.DEFAULT_CFG = {
+    chapaW: 2750, chapaH: 1850, kerf: 4,
+    p15: 290, p6: 118, fita: 1.9, perdaFita: 10,
+    dob: 12, corr: 48, pe: 6, sup: 18, kit: 35, hora: 45, margem: 35,
+    fix: { confirmat: 0.35, minifix: 1.9, cavilha: 0.10, p13: 0.06, p16: 0.08, p25: 0.10, pino: 0.30, bucha: 0.80 },
+    puxPreco: {},
+    empresa: '', validade: 7, obs: '', cortePdf: true
+  };
+
+  MC.novoModulo = function (tipo, n, x, id) {
+    var p = MC.PRESETS[tipo];
+    return {
+      id: id, tipo: tipo, nome: p.nome + ' ' + n,
+      W: p.W, H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
+      x: x, y: p.y,
+      acab: 'carvalho',
+      construcao: 'laterais-fora',         // ou 'base-fora'
+      fixacao: 'confirmat',                // ou 'minifix', 'cavilha'
+      fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
+      base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
+      tampEsq: 'sem', tampDir: 'sem',      // 'sem', 'auto', 'chapa', 'sarrafo'
+      puxPorta: tipo === 'aereo' ? 'gola' : 'alca',
+      puxGaveta: 'alca'
+    };
+  };
+
+  /* ---------- tamponamento: chapa inteira se exposto, sarrafo se encosta ---------- */
+  function resolveTamp(mode, m, side, all, paredeDir) {
+    if (!mode || mode === 'sem') return null;
+    if (mode === 'chapa' || mode === 'sarrafo') return mode;
+    var wall = side === 'esq' ? m.x <= 20 : (paredeDir > 0 && Math.abs(m.x + m.W - paredeDir) <= 20);
+    var nb = all.some(function (o) {
+      if (o.id === m.id) return false;
+      var yOver = o.y < m.y + m.H && o.y + o.H > m.y;
+      if (!yOver) return false;
+      return side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
+    });
+    return (wall || nb) ? 'sarrafo' : 'chapa';
+  }
+  MC.tampInfo = function (m, all, paredeDir) {
+    return { esq: resolveTamp(m.tampEsq, m, 'esq', all, paredeDir), dir: resolveTamp(m.tampDir, m, 'dir', all, paredeDir) };
+  };
+
+  /* ---------- peças de um módulo ----------
+     Coordenadas locais: x e z centrados no módulo, y a partir do chão do módulo. */
+  MC.buildPieces = function (m, all, paredeDir) {
+    var W = m.W, H = m.H, D = m.D, out = [];
+    var tp = MC.tampInfo(m, all, paredeDir), tE = tp.esq, tD = tp.dir;
+    var Wc = W - (tE ? T : 0) - (tD ? T : 0);
+    var dx = ((tE ? T : 0) - (tD ? T : 0)) / 2;
+    var hb = m.base === 'nenhum' ? 0 : Math.max(0, Math.min(m.hb || 0, H - 200));
+    var Hc = H - hb;                                   // altura do corpo, sem pé ou rodapé
+    var emb = m.fundo && m.fundoTipo === 'embutido';
+    var sob = m.fundo && m.fundoTipo !== 'embutido';
+    var backExtra = sob ? FUNDO : 0;
+    var fechado = m.tipo === 'aereo' || m.tipo === 'alto' || m.tipo === 'guardaroupa';
+    var baseFora = m.construcao === 'base-fora';
+    var joints = [];
+
+    function add(name, type, cw, ch, sx, sy, sz, x, y, z, handle, hs) {
+      var pc = {
+        nome: name, full: m.nome + ' · ' + name, type: type, mat: type === 'fundo' ? '6' : (type === 'ferragem' ? 'ferr' : '15'),
+        modId: m.id, cw: Math.round(cw), ch: Math.round(ch), sx: sx, sy: sy, sz: sz, x: x, y: y, z: z,
+        handle: handle || null, hs: hs || 1,
+        fita: type === 'frente' ? 2 * (cw + ch) : (type === 'fundo' || type === 'ferragem' ? 0 : Math.max(cw, ch))
+      };
+      out.push(pc); return pc;
+    }
+
+    var xl = dx - Wc / 2, xr = dx + Wc / 2;
+    var yTop = hb + Hc;                                // topo do corpo
+    var lh = baseFora ? Hc - 2 * T : Hc;               // altura da lateral
+    var ly = baseFora ? hb + T + lh / 2 : hb + Hc / 2;
+    var bw = baseFora ? Wc : Wc - 2 * T;               // largura da base e do tampo
+    var bx = dx;
+
+    add('Lateral esquerda', 'carcaca', D, lh, T, lh, D, xl + T / 2, ly, 0);
+    add('Lateral direita', 'carcaca', D, lh, T, lh, D, xr - T / 2, ly, 0);
+    add('Base', 'carcaca', bw, D, bw, T, D, bx, hb + T / 2, 0);
+    if (fechado) {
+      add('Tampo', 'carcaca', bw, D, bw, T, D, bx, yTop - T / 2, 0);
+      joints.push(D, D);
+    } else {
+      add('Travessa frontal', 'carcaca', bw, 100, bw, T, 100, bx, yTop - T / 2, D / 2 - 50);
+      add('Travessa traseira', 'carcaca', bw, 100, bw, T, 100, bx, yTop - T / 2, -D / 2 + 50);
+      joints.push(100, 100, 100, 100);
+    }
+    joints.push(D, D);                                  // base com as duas laterais
+
+    var inY0 = hb + T, inH = Hc - 2 * T;                // vão interno
+    var sD = emb ? D - 50 : D - 20, sZ = emb ? 5 : -10;
+
+    if (m.fundo) {
+      if (emb) add('Fundo (embutido)', 'fundo', Wc - 2 * T + 16, inH + 16, Wc - 2 * T, inH, FUNDO, dx, hb + Hc / 2, -D / 2 + 20);
+      else add('Fundo (sobreposto)', 'fundo', Wc, Hc, Wc, Hc, FUNDO, dx, hb + Hc / 2, -D / 2 - FUNDO / 2);
+    }
+
+    var both = m.portas > 0 && m.gavetas > 0;
+    var dz1 = both ? dx : xr;                           // fim da zona das portas
+    var gz0 = both ? dx : xl;                           // início da zona das gavetas
+    if (both) {
+      add('Divisória', 'carcaca', sD, inH, T, inH, sD, dx, hb + Hc / 2, sZ);
+      joints.push(sD, sD);
+    }
+
+    var shelfZone = m.portas > 0 || m.gavetas === 0;
+    if (shelfZone && m.prateleiras > 0) {
+      var inL = xl + T, inR = both ? dx - T / 2 : xr - T;
+      for (var s = 0; s < m.prateleiras; s++) {
+        add('Prateleira ' + (s + 1), 'prateleira', inR - inL, sD, inR - inL, T, sD, (inL + inR) / 2, inY0 + (s + 1) * inH / (m.prateleiras + 1), sZ);
+      }
+    }
+
+    var fz = D / 2 + T / 2 + 1;
+    if (m.portas > 0) {
+      var zw = (dz1 - xl) / m.portas;
+      for (var i = 0; i < m.portas; i++) {
+        add('Porta ' + (i + 1), 'frente', zw - 3, Hc - 3, zw - 3, Hc - 3, T, xl + (i + 0.5) * zw, hb + Hc / 2, fz, 'porta', (i < m.portas / 2) ? 1 : -1);
+      }
+    }
+    var drawers = [];
+    if (m.gavetas > 0) {
+      var gzw = xr - gz0, gh = Hc / m.gavetas, cx = (gz0 + xr) / 2;
+      var boxW = gzw - 2 * T - 26, bd = D - 60, bz = 20;
+      var boxH = Math.max(40, Math.min(120, gh - 50));
+      for (var j = 0; j < m.gavetas; j++) {
+        var cy = hb + (j + 0.5) * gh, n = j + 1;
+        add('Frente gaveta ' + n, 'frente', gzw - 3, gh - 3, gzw - 3, gh - 3, T, cx, cy, fz, 'gaveta', 1);
+        add('Lateral gaveta ' + n + 'E', 'gaveta', bd, boxH, T, boxH, bd, cx - boxW / 2 + T / 2, cy, bz);
+        add('Lateral gaveta ' + n + 'D', 'gaveta', bd, boxH, T, boxH, bd, cx + boxW / 2 - T / 2, cy, bz);
+        add('Traseira gaveta ' + n, 'gaveta', boxW - 2 * T, boxH, boxW - 2 * T, boxH, T, cx, cy, bz - bd / 2 + T / 2);
+        add('Frente interna gaveta ' + n, 'gaveta', boxW - 2 * T, boxH, boxW - 2 * T, boxH, T, cx, cy, bz + bd / 2 - T / 2);
+        add('Fundo gaveta ' + n, 'fundo', boxW - 2 * T + 16, bd - 2 * T + 16, boxW - 2 * T, FUNDO, bd - 2 * T, cx, cy - boxH / 2 + 12, bz);
+        drawers.push(boxH, boxH, boxH, boxH);
+      }
+    }
+
+    // tamponamento: o tampão fica dentro da largura total do módulo
+    function tamp(mode, side) {
+      if (!mode) return;
+      var x = side * (W / 2 - T / 2), nm = side < 0 ? 'esquerdo' : 'direito';
+      if (mode === 'chapa') {
+        var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', D, Hc, T, Hc, D, x, hb + Hc / 2, 0);
+        p.fita = Hc + D;
+      } else {
+        var q = add('Tamponamento ' + nm + ' (sarrafo)', 'tampon', 60, Hc, T, Hc, 60, x, hb + Hc / 2, D / 2 - 30);
+        q.fita = 2 * Hc;
+      }
+    }
+    tamp(tE, -1); tamp(tD, 1);
+
+    // pés ou rodapé
+    var pes = 0;
+    if (m.base === 'rodape' && hb > 0) {
+      add('Rodapé', 'carcaca', Wc, hb, Wc, hb, T, dx, hb / 2, D / 2 - 60);
+    } else if (m.base === 'pes' && hb > 0) {
+      var px = Wc / 2 - 60, pz = D / 2 - 60;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+        add('Pé regulável', 'ferragem', 0, 0, 40, hb, 40, dx + c[0] * px, hb / 2, c[1] * pz);
+      });
+      pes = 4;
+    }
+
+    var anyDrawerJoints = drawers;
+    return { pieces: out, Wc: Wc, dx: dx, hb: hb, Hc: Hc, backExtra: backExtra, tE: tE, tD: tD, joints: joints, drawerJoints: anyDrawerJoints, pes: pes };
+  };
+
+  /* ---------- plano de corte: prateleiras de corte com giro de 90° ---------- */
+  MC.packCuts = function (list, SW, SH, kerf) {
+    var res = { sheets: [], util: 0, usedArea: 0, over: [] };
+    if (!list.length) return res;
+    var items = list.map(function (pc) {
+      return { pc: pc, name: pc.full, mi: pc.mi, w: Math.max(pc.cw, pc.ch), h: Math.min(pc.cw, pc.ch) };
+    }).sort(function (a, b) { return b.h - a.h || b.w - a.w; });
+    var sheets = res.sheets;
+    function tryPlace(sh, w, h) {
+      var r, row;
+      for (r = 0; r < sh.rows.length; r++) {
+        row = sh.rows[r];
+        if (h <= row.h && row.x + w <= SW) { var pos = { x: row.x, y: row.y }; row.x += w + kerf; return pos; }
+      }
+      if (sh.usedH + h <= SH && w <= SW) {
+        row = { y: sh.usedH, h: h, x: w + kerf }; sh.rows.push(row); sh.usedH += h + kerf; return { x: 0, y: row.y };
+      }
+      return null;
+    }
+    items.forEach(function (it) {
+      var opts = [[it.w, it.h], [it.h, it.w]], done = false, si, o, pos, sh;
+      for (si = 0; si < sheets.length && !done; si++) {
+        for (o = 0; o < 2 && !done; o++) {
+          pos = tryPlace(sheets[si], opts[o][0], opts[o][1]);
+          if (pos) { sheets[si].items.push({ name: it.name, w: opts[o][0], h: opts[o][1], x: pos.x, y: pos.y, mi: it.mi }); done = true; }
+        }
+      }
+      if (!done) {
+        sh = { items: [], rows: [], usedH: 0 };
+        for (o = 0; o < 2 && !done; o++) {
+          pos = tryPlace(sh, opts[o][0], opts[o][1]);
+          if (pos) { sh.items.push({ name: it.name, w: opts[o][0], h: opts[o][1], x: pos.x, y: pos.y, mi: it.mi }); done = true; }
+        }
+        if (done) sheets.push(sh); else res.over.push(it);
+      }
+    });
+    res.usedArea = items.reduce(function (s, it) { return s + it.w * it.h; }, 0);
+    res.util = sheets.length ? res.usedArea / (sheets.length * SW * SH) : 0;
+    return res;
+  };
+
+  /* ---------- fixadores e fita: prévia por módulo ---------- */
+  MC.fixacoes = function (m, info) {
+    var c = { confirmat: 0, minifix: 0, cavilha: 0, p13: 0, p16: 0, p25: 0, pino: 0, bucha: 0 };
+    function junta(len) {
+      if (m.fixacao === 'minifix') { var n = Math.ceil(len / 250) + 1; c.minifix += n; c.cavilha += n; }
+      else if (m.fixacao === 'cavilha') { c.cavilha += Math.ceil(len / 120) + 1; }
+      else { c.confirmat += Math.ceil(len / 250) + 1; }
+    }
+    info.joints.forEach(junta);
+    info.drawerJoints.forEach(junta);
+    c.pino += 4 * info.pieces.filter(function (p) { return p.type === 'prateleira'; }).length;
+    info.pieces.forEach(function (p) {
+      if (p.type === 'frente' && p.handle === 'porta') {
+        var dob = p.ch <= 900 ? 2 : p.ch <= 1500 ? 3 : p.ch <= 2000 ? 4 : 5;
+        c.p13 += dob * 4;
+      }
+      if (p.type === 'fundo') {
+        var per = 2 * (p.cw + p.ch);
+        if (p.nome.indexOf('gaveta') < 0) c.p25 += Math.ceil(per / (p.nome.indexOf('sobreposto') >= 0 ? 150 : 250));
+      }
+    });
+    c.p16 += m.gavetas * 8;
+    if (m.tipo === 'aereo') c.bucha += 4;
+    return c;
+  };
+  MC.dobradicas = function (info) {
+    var n = 0;
+    info.pieces.forEach(function (p) { if (p.type === 'frente' && p.handle === 'porta') n += p.ch <= 900 ? 2 : p.ch <= 1500 ? 3 : p.ch <= 2000 ? 4 : 5; });
+    return n;
+  };
+
+  /* ---------- orçamento ---------- */
+  MC.calcBudget = function (p, D) {
+    var cfg = p.cfg, fx = cfg.fix;
+    var rows = [], mods = p.modulos;
+    var perMod = [], tot = { fita: 0, fix: { confirmat: 0, minifix: 0, cavilha: 0, p13: 0, p16: 0, p25: 0, pino: 0, bucha: 0 } };
+    var dob = 0, corr = 0, pes = 0, sup = 0, hours = 0;
+    var pux = {};        // id -> {un, qtd, preco}
+
+    mods.forEach(function (m) {
+      var info = D.infos[m.id], f = MC.fixacoes(m, info);
+      var fita = 0;
+      info.pieces.forEach(function (pc) {
+        fita += pc.fita || 0;
+        if (pc.type === 'frente') {
+          var pid = pc.handle === 'porta' ? m.puxPorta : m.puxGaveta, pu = MC.puxador(pid);
+          var o = pux[pid] || (pux[pid] = { id: pid, nome: pu.nome, un: pu.un, qtd: 0, preco: cfg.puxPreco[pid] != null ? cfg.puxPreco[pid] : pu.preco });
+          o.qtd += pu.un === 'm' ? pc.cw / 1000 : 1;
+        }
+      });
+      Object.keys(f).forEach(function (k) { tot.fix[k] += f[k]; });
+      tot.fita += fita / 1000;
+      dob += MC.dobradicas(info); corr += m.gavetas; pes += info.pes;
+      if (m.tipo === 'aereo') sup += 2;
+      hours += 4 + 1.2 * m.gavetas + 0.7 * m.portas + 0.2 * m.prateleiras + m.W / 1000 + 1.5;
+      perMod.push({ id: m.id, nome: m.nome, fita: fita / 1000, fix: f });
+    });
+
+    var fitaTotal = tot.fita * (1 + cfg.perdaFita / 100);
+    rows.push(['MDF 15 mm, chapa ' + cfg.chapaW + ' × ' + cfg.chapaH, D.plan15.sheets.length, 'chapa', cfg.p15]);
+    rows.push(['MDF 6 mm (fundos)', D.plan6.sheets.length, 'chapa', cfg.p6]);
+    rows.push(['Fita de borda (com ' + cfg.perdaFita + '% de perda)', +fitaTotal.toFixed(1), 'm', cfg.fita]);
+    rows.push(['Dobradiça com amortecedor', dob, 'un', cfg.dob]);
+    rows.push(['Corrediça telescópica (par)', corr, 'par', cfg.corr]);
+    Object.keys(pux).forEach(function (k) {
+      var o = pux[k]; rows.push(['Puxador: ' + o.nome, +o.qtd.toFixed(1), o.un, o.preco]);
+    });
+    rows.push(['Pé regulável', pes, 'un', cfg.pe]);
+    rows.push(['Suporte de fixação de aéreo', sup, 'un', cfg.sup]);
+    var names = { confirmat: 'Parafuso confirmat 7 × 50', minifix: 'Minifix (parafuso e tambor)', cavilha: 'Cavilha 8 × 30', p13: 'Parafuso 3,5 × 13 (dobradiças)', p16: 'Parafuso 3,5 × 16 (corrediças)', p25: 'Parafuso ou grampo do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
+    Object.keys(names).forEach(function (k) {
+      if (tot.fix[k] > 0) rows.push([names[k], tot.fix[k], 'un', fx[k]]);
+    });
+    rows.push(['Cola, vedação e acabamentos', mods.length, 'kit', cfg.kit]);
+    var mat = rows.reduce(function (s, r) { return s + r[1] * r[3]; }, 0);
+    var labor = hours * cfg.hora;
+    var cost = mat + labor, price = cost * (1 + cfg.margem / 100);
+    return {
+      rows: rows, mat: mat, hours: hours, labor: labor, cost: cost, price: price, margem: cfg.margem / 100,
+      fita: { net: tot.fita, total: fitaTotal, rolos: Math.ceil(fitaTotal / 50), perMod: perMod },
+      fix: tot.fix, fixNames: names, dob: dob
+    };
+  };
+})();

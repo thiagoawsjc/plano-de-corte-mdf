@@ -1,0 +1,373 @@
+/* Telas do app: Clientes, Módulos (3D), Plano de corte, Orçamento e PDF. Dados guardados no aparelho. */
+(function () {
+  var MC = window.MC, V = MC.view;
+  var KEY = 'marc3d-v1';
+  var S = { clientes: [], projetos: [], sel: { c: null, p: null }, seq: 1 };
+  var selMod = null, D = null, screen = 'clientes', prevImg = '';
+  var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300] };
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function toast(t) { var e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 2600); }
+  function hslCss(i) { return 'hsl(' + ((i * 47 + 20) % 360) + ',45%,70%)'; }
+
+  /* ---------- dados ---------- */
+  function load() {
+    try { var j = localStorage.getItem(KEY); if (j) { var o = JSON.parse(j); S.clientes = o.clientes || []; S.projetos = o.projetos || []; S.sel = o.sel || S.sel; S.seq = o.seq || 1; } } catch (e) {}
+    S.projetos.forEach(function (p) {
+      var d = clone(MC.DEFAULT_CFG); p.cfg = Object.assign(d, p.cfg || {}); p.cfg.fix = Object.assign(clone(MC.DEFAULT_CFG.fix), (p.cfg && p.cfg.fix) || {});
+      p.modulos = p.modulos || [];
+      p.modulos.forEach(function (m) { var b = MC.novoModulo(m.tipo || 'balcao', 0, 0, m.id); Object.keys(b).forEach(function (k) { if (m[k] == null) m[k] = b[k]; }); });
+    });
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  function proj() { for (var i = 0; i < S.projetos.length; i++) if (S.projetos[i].id === S.sel.p) return S.projetos[i]; return null; }
+  function cli(id) { id = id === undefined ? S.sel.c : id; for (var i = 0; i < S.clientes.length; i++) if (S.clientes[i].id === id) return S.clientes[i]; return null; }
+  function curMod() { var p = proj(); if (!p) return null; for (var i = 0; i < p.modulos.length; i++) if (p.modulos[i].id === selMod) return p.modulos[i]; return null; }
+
+  function derive() {
+    var p = proj(); D = null; if (!p) return;
+    var infos = {}, all = [];
+    p.modulos.forEach(function (m, mi) {
+      var inf = MC.buildPieces(m, p.modulos, p.paredeDir || 0); infos[m.id] = inf;
+      inf.pieces.forEach(function (pc) { pc.mi = mi; all.push(pc); });
+    });
+    var c = p.cfg;
+    D = { infos: infos, all: all,
+      plan15: MC.packCuts(all.filter(function (x) { return x.mat === '15'; }), c.chapaW, c.chapaH, c.kerf),
+      plan6: MC.packCuts(all.filter(function (x) { return x.mat === '6'; }), c.chapaW, c.chapaH, c.kerf), over: [] };
+    D.budget = MC.calcBudget(p, D);
+    for (var i = 0; i < p.modulos.length; i++) for (var j = i + 1; j < p.modulos.length; j++) {
+      var a = p.modulos[i], b = p.modulos[j];
+      if (a.x < b.x + b.W && b.x < a.x + a.W && a.y < b.y + b.H && b.y < a.y + a.H) D.over.push([a, b]);
+    }
+  }
+
+  /* ---------- navegação ---------- */
+  function go(s) {
+    screen = s;
+    $$('#nav button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-s') === s); });
+    $$('.sec').forEach(function (e) { e.classList.toggle('on', e.id === 's-' + s); });
+    renderCtx();
+    if (s === 'clientes') renderClientes();
+    if (s === 'modulos') renderModulos();
+    if (s === 'corte') renderCorte();
+    if (s === 'orc') renderOrc();
+    if (s === 'pdf') renderPdf();
+    window.scrollTo(0, 0);
+  }
+  function renderCtx() {
+    var p = proj(), c = cli();
+    $('#ctx').textContent = p ? ((c ? c.nome : 'Sem cliente') + ' · ' + p.nome) : (c ? c.nome + ' · nenhum projeto' : 'Nenhum cliente selecionado');
+  }
+  function needProj(id) {
+    var el = $(id);
+    if (proj()) return true;
+    el.innerHTML = '<div class="card"><p>Escolha um projeto na tela <b>Clientes</b> ou crie um projeto rápido.</p><button class="btn" data-act="proj-quick">Criar projeto rápido</button></div>';
+    return false;
+  }
+
+  /* ---------- tela Clientes ---------- */
+  function renderClientes() {
+    var c = cli(), ps = c ? S.projetos.filter(function (p) { return p.clienteId === c.id; }) : [];
+    var lista = S.clientes.length ? S.clientes.map(function (x) {
+      var n = S.projetos.filter(function (p) { return p.clienteId === x.id; }).length;
+      return '<div class="item' + (c && c.id === x.id ? ' on' : '') + '" data-act="cli-sel" data-id="' + x.id + '"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.tel || x.email || 'sem contato') + '</small></div><small>' + n + (n === 1 ? ' projeto' : ' projetos') + '</small></div>';
+    }).join('') : '<p class="help">Nenhum cliente ainda. Preencha o formulário e toque em Salvar cliente.</p>';
+    var projs = c ? '<div class="card"><h2>Projetos de ' + esc(c.nome) + '</h2><div class="list">' + (ps.map(function (p) {
+      return '<div class="item' + (S.sel.p === p.id ? ' on' : '') + '" data-act="proj-sel" data-id="' + p.id + '"><div><b>' + esc(p.nome) + '</b><small>' + p.modulos.length + ' módulo(s)</small></div><button class="btn del sm" data-act="proj-del" data-id="' + p.id + '">Excluir</button></div>';
+    }).join('') || '<p class="help">Este cliente ainda não tem projeto.</p>') + '</div><div class="bar"><input id="pn" type="text" placeholder="Nome do projeto (ex.: Cozinha)" style="max-width:320px"><button class="btn sm" data-act="proj-new">Criar projeto</button></div></div>' : '';
+    $('#s-clientes').innerHTML = '<div class="cols"><div><div class="card"><h2>' + (c ? 'Editar cliente' : 'Novo cliente') + '</h2>' +
+      '<div class="grid"><label class="f">Nome<input id="cf-nome" type="text" value="' + esc(c ? c.nome : '') + '"></label>' +
+      '<label class="f">Telefone<input id="cf-tel" type="tel" inputmode="tel" value="' + esc(c ? c.tel : '') + '"></label>' +
+      '<label class="f">E-mail<input id="cf-email" type="email" value="' + esc(c ? c.email : '') + '"></label></div>' +
+      '<label class="f" style="margin-top:10px">Endereço da obra<input id="cf-end" type="text" value="' + esc(c ? c.end : '') + '"></label>' +
+      '<label class="f" style="margin-top:10px">Observações<textarea id="cf-obs" rows="2">' + esc(c ? c.obs : '') + '</textarea></label>' +
+      '<div class="bar"><button class="btn" data-act="cli-save">Salvar cliente</button>' + (c ? '<button class="btn sec" data-act="cli-new">Novo cliente</button><button class="btn del" data-act="cli-del">Excluir</button>' : '') + '</div></div>' + projs + '</div>' +
+      '<div class="card"><h2>Clientes</h2><div class="list">' + lista + '</div><div class="bar"><button class="btn sec sm" data-act="proj-quick">Projeto rápido, sem cliente</button><button class="btn sec sm" data-act="backup">Salvar cópia dos dados</button></div></div></div>';
+  }
+  function cliSave() {
+    var nome = $('#cf-nome').value.trim();
+    if (!nome) { toast('Digite o nome do cliente'); return; }
+    var c = cli();
+    if (!c) { c = { id: uid() }; S.clientes.push(c); S.sel.c = c.id; S.sel.p = null; selMod = null; }
+    c.nome = nome; c.tel = $('#cf-tel').value.trim(); c.email = $('#cf-email').value.trim(); c.end = $('#cf-end').value.trim(); c.obs = $('#cf-obs').value.trim();
+    save(); toast('Cliente salvo'); renderClientes(); renderCtx();
+  }
+  function projNew(nome, clienteId) {
+    var p = { id: uid(), clienteId: clienteId, nome: nome, modulos: [], cfg: clone(MC.DEFAULT_CFG), paredeDir: 0, num: S.seq++, criado: new Date().toISOString() };
+    var last = S.projetos[S.projetos.length - 1]; if (last) { p.cfg.empresa = last.cfg.empresa; p.cfg.margem = last.cfg.margem; }
+    S.projetos.push(p); S.sel.p = p.id; selMod = null; save(); return p;
+  }
+
+  /* ---------- tela Módulos ---------- */
+  var PRESET_ORDER = [['balcao', 'Balcão'], ['aereo', 'Aéreo'], ['alto', 'Armário alto'], ['guardaroupa', 'Guarda-roupa'], ['gaveteiro', 'Gaveteiro']];
+  function renderModulos() {
+    var p = proj();
+    $('#noProj').hidden = !!p; $('#modWrap').hidden = !p;
+    if (!p) { needProj('#noProj'); $('#noProj').hidden = false; return; }
+    $('#presetBar').innerHTML = PRESET_ORDER.map(function (x) { return '<button class="chip" data-act="preset" data-t="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('');
+    $('#paredeDir').value = p.paredeDir || '';
+    derive(); refresh3D(); renderChips(); renderForm();
+    setTimeout(V.resize, 30);
+  }
+  function refresh3D() { var p = proj(); if (p && V.ok()) V.update(p.modulos, D.infos, selMod, p.paredeDir || 0); }
+  function renderChips() {
+    var p = proj(); if (!p) return;
+    var bad = {}; D.over.forEach(function (o) { bad[o[0].id] = 1; bad[o[1].id] = 1; });
+    $('#modChips').innerHTML = p.modulos.map(function (m) {
+      return '<button class="chip' + (m.id === selMod ? ' on' : '') + (bad[m.id] ? ' bad' : '') + '" data-act="mod-sel" data-id="' + m.id + '">' + esc(m.nome) + '</button>';
+    }).join('') || '<span class="help">Toque em um tipo acima para adicionar o primeiro módulo.</span>';
+    var w = $('#warn');
+    if (D.over.length) { w.hidden = false; w.textContent = 'Módulos sobrepostos: ' + D.over.map(function (o) { return o[0].nome + ' e ' + o[1].nome; }).join('; ') + '. Mova um deles.'; }
+    else w.hidden = true;
+  }
+  function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
+  function numF(k, label, m, extra) {
+    return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + LIM[k][0] + '" max="' + LIM[k][1] + '" data-k="' + k + '" value="' + m[k] + '"' + (extra || '') + '></label>';
+  }
+  function pickers(m, kind, key) {
+    var cur = m[key];
+    return '<div class="picks">' + MC.PUXADORES.map(function (pu) {
+      return '<button class="pick' + (pu.id === cur ? ' on' : '') + '" data-act="pux" data-k="' + key + '" data-id="' + pu.id + '" aria-pressed="' + (pu.id === cur) + '">' + (PUX_SVG[pu.id] || '') + pu.nome + '</button>';
+    }).join('') + '</div><p class="help">' + esc(MC.puxador(cur).txt) + '</p>';
+  }
+  function renderForm() {
+    var m = curMod(), f = $('#modForm');
+    if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
+    f.innerHTML = '<h2>Módulo selecionado</h2>' +
+      '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
+      '<h3>Medidas em milímetros</h3><div class="grid">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
+      '<h3>Posição na parede</h3><div class="grid">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
+      '<h3>Portas, gavetas e prateleiras</h3><div class="grid">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>' +
+      '<h3>Construção</h3><div class="grid">' +
+      '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
+      '<label class="f">Fixação<select data-k="fixacao">' + opts([['confirmat', 'Confirmat'], ['minifix', 'Minifix e cavilha'], ['cavilha', 'Cavilha e cola']], m.fixacao) + '</select></label>' +
+      '<label class="f">Base<select data-k="base">' + opts([['pes', 'Pés reguláveis'], ['rodape', 'Rodapé'], ['nenhum', 'Sem base']], m.base) + '</select></label>' +
+      (m.base !== 'nenhum' ? numF('hb', 'Altura da base (mm)', m) : '') + '</div>' +
+      '<p class="help">Laterais por fora: as laterais vão do chão ao topo e a base fica entre elas. Base e tampo por fora: a base e o tampo cobrem a largura toda e as laterais ficam entre eles.</p>' +
+      '<div class="bar"><label class="ck"><input type="checkbox" data-k="fundo"' + (m.fundo ? ' checked' : '') + '> Com fundo (MDF 6 mm)</label>' +
+      '<label class="f" style="min-width:200px">Tipo de fundo<select data-k="fundoTipo"' + (m.fundo ? '' : ' disabled') + '>' + opts([['sobreposto', 'Sobreposto (aplicado atrás)'], ['embutido', 'Embutido (no rasgo)']], m.fundoTipo) + '</select></label></div>' +
+      '<p class="help">O fundo da gaveta é sempre embutido. Balcão costuma levar fundo sobreposto, aéreo e armário alto levam fundo embutido.</p>' +
+      '<h3>Tamponamento</h3><div class="grid">' +
+      '<label class="f">Lado esquerdo<select data-k="tampEsq">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampEsq) + '</select><span class="help" id="tampE"></span></label>' +
+      '<label class="f">Lado direito<select data-k="tampDir">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampDir) + '</select><span class="help" id="tampD"></span></label></div>' +
+      '<p class="help">Automático: chapa inteira se o lado ficar exposto, sarrafo se encostar na parede ou em outro módulo. O tampão fica dentro da largura total do módulo.</p>' +
+      '<h3>Acabamento das frentes</h3><div class="sw">' + MC.FINISHES.map(function (fi) {
+        return '<button data-act="acab" data-v="' + fi.id + '" class="' + (fi.id === m.acab ? 'on' : '') + '" aria-pressed="' + (fi.id === m.acab) + '"><i style="background:linear-gradient(90deg,' + fi.cor + ',' + fi.veio + ' 50%,' + fi.cor + ')"></i>' + fi.nome + '</button>';
+      }).join('') + '</div>' +
+      (m.portas > 0 ? '<h3>Puxador das portas</h3>' + pickers(m, 'porta', 'puxPorta') : '') +
+      (m.gavetas > 0 ? '<h3>Puxador das gavetas</h3>' + pickers(m, 'gaveta', 'puxGaveta') : '') +
+      '<div class="bar"><button class="btn sec" data-act="mod-dup">Duplicar</button><button class="btn del" data-act="mod-del">Excluir módulo</button></div>';
+    tampTxt();
+  }
+  function tampTxt() {
+    var m = curMod(); if (!m || !D) return; var inf = D.infos[m.id]; if (!inf) return;
+    function t(v, mode) { return v === 'chapa' ? (mode === 'auto' ? 'Lado exposto: chapa inteira' : 'Chapa inteira') : v === 'sarrafo' ? (mode === 'auto' ? 'Encosta na parede ou no vizinho: sarrafo' : 'Sarrafo de 60 mm') : ''; }
+    var e = $('#tampE'), d = $('#tampD');
+    if (e) e.textContent = t(inf.tE, m.tampEsq); if (d) d.textContent = t(inf.tD, m.tampDir);
+  }
+  function after(rerenderForm) {
+    save(); derive(); refresh3D(); renderChips(); tampTxt();
+    if (rerenderForm) renderForm();
+  }
+  function setField(m, k, raw, isChange) {
+    var el = $('#modForm [data-k="' + k + '"]');
+    if (LIM[k]) {
+      var v = parseFloat(raw);
+      if (isNaN(v)) return;
+      if (v < LIM[k][0] || v > LIM[k][1]) { if (!isChange) return; v = Math.max(LIM[k][0], Math.min(LIM[k][1], v)); if (el) el.value = v; }
+      v = Math.round(v); m[k] = v;
+      after(isChange && (k === 'portas' || k === 'gavetas'));
+    } else if (k === 'fundo') { m.fundo = !!raw; after(true); }
+    else if (k === 'base') { m.base = raw; if (raw === 'nenhum') m.hb = 0; else if (!m.hb) m.hb = 100; after(true); }
+    else { m[k] = raw; after(false); if (k === 'nome') renderChips(); }
+  }
+
+  function addModule(tipo) {
+    var p = proj(); if (!p) return;
+    var pre = MC.PRESETS[tipo], x = 0, n = p.modulos.filter(function (m) { return m.tipo === tipo; }).length + 1;
+    p.modulos.forEach(function (m) { if (m.y < pre.y + pre.H && m.y + m.H > pre.y) x = Math.max(x, m.x + m.W); });
+    var m = MC.novoModulo(tipo, n, x, uid());
+    p.modulos.push(m); selMod = m.id; after(true);
+  }
+
+  /* ---------- tela Plano de corte ---------- */
+  function sheetSvg(sh, SW, SH) {
+    return '<svg viewBox="0 0 ' + SW + ' ' + SH + '" role="img">' + sh.items.map(function (it) {
+      var big = it.w > 330 && it.h > 150, fs = Math.min(64, it.h * 0.3), nm = it.name.split(' · ').slice(1).join(' · ') || it.name;
+      var mc = Math.max(4, Math.floor(it.w / (fs * 0.56))); if (nm.length > mc) nm = nm.slice(0, mc - 1) + '…';
+      return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="' + hslCss(it.mi || 0) + '" stroke="#2b1d14" stroke-width="5"/>' +
+        (big ? '<text x="' + (it.x + it.w / 2) + '" y="' + (it.y + it.h / 2 - fs * 0.1) + '" text-anchor="middle" font-size="' + fs + '" fill="#2b1d14" font-family="IBM Plex Sans,sans-serif">' + esc(nm) + '</text><text x="' + (it.x + it.w / 2) + '" y="' + (it.y + it.h / 2 + fs) + '" text-anchor="middle" font-size="' + (fs * 0.85) + '" fill="#2b1d14" font-family="IBM Plex Mono,monospace">' + it.w + '×' + it.h + '</text>' : '');
+    }).join('') + '</svg>';
+  }
+  function renderCorte() {
+    var el = $('#s-corte'); if (!needProj('#s-corte')) return;
+    derive(); var p = proj(), c = p.cfg;
+    if (!p.modulos.length) { el.innerHTML = '<div class="card"><p>Adicione módulos na tela Módulos para ver o plano de corte.</p></div>'; return; }
+    var h = '<div class="card"><div class="kpis"><div><span>Chapas 15 mm</span><b>' + D.plan15.sheets.length + '</b></div><div><span>Aproveitamento</span><b>' + Math.round(D.plan15.util * 100) + '%</b></div>' +
+      (D.plan6.sheets.length ? '<div><span>Chapas 6 mm (fundo)</span><b>' + D.plan6.sheets.length + '</b></div>' : '') + '<div><span>Chapa</span><b>' + c.chapaW + ' × ' + c.chapaH + '</b></div></div>' +
+      '<div class="chips">' + p.modulos.map(function (m, i) { return '<span class="chip"><span class="sw0" style="background:' + hslCss(i) + '"></span>' + esc(m.nome) + '</span>'; }).join('') + '</div></div>';
+    [['MDF 15 mm', D.plan15], ['MDF 6 mm', D.plan6]].forEach(function (g) {
+      g[1].sheets.forEach(function (sh, i) {
+        var u = sh.items.reduce(function (s, it) { return s + it.w * it.h; }, 0) / (c.chapaW * c.chapaH);
+        h += '<div class="card sheetc"><div class="cap"><span>' + g[0] + ' · chapa ' + (i + 1) + '</span><span>' + Math.round(u * 100) + '% usada · ' + sh.items.length + ' peças</span></div>' + sheetSvg(sh, c.chapaW, c.chapaH) + '</div>';
+      });
+      if (g[1].over.length) h += '<div class="warn">Peças maiores que a chapa: ' + g[1].over.map(function (o) { return esc(o.name); }).join(', ') + '</div>';
+    });
+    h += '<div class="card"><h2>Lista de peças</h2><div class="tw"><table><thead><tr><th>Peça</th><th class="n">Medida (mm)</th><th class="n">MDF</th><th class="n">Fita (m)</th></tr></thead><tbody>';
+    p.modulos.forEach(function (m, i) {
+      h += '<tr><td colspan="4"><b><span class="sw0" style="background:' + hslCss(i) + '"></span>' + esc(m.nome) + '</b></td></tr>';
+      D.infos[m.id].pieces.forEach(function (pc) {
+        if (pc.mat === 'ferr') return;
+        h += '<tr><td>' + esc(pc.nome) + '</td><td class="n">' + pc.cw + ' × ' + pc.ch + '</td><td class="n">' + pc.mat + ' mm</td><td class="n">' + NF.format(pc.fita / 1000) + '</td></tr>';
+      });
+    });
+    el.innerHTML = h + '</tbody></table></div></div>';
+  }
+
+  /* ---------- tela Orçamento ---------- */
+  var CFG_FIELDS = [['p15', 'Chapa MDF 15 mm (R$)'], ['p6', 'Chapa MDF 6 mm (R$)'], ['fita', 'Fita de borda (R$ por m)'], ['perdaFita', 'Perda da fita (%)'], ['dob', 'Dobradiça (R$)'], ['corr', 'Corrediça, par (R$)'], ['pe', 'Pé regulável (R$)'], ['sup', 'Suporte de aéreo (R$)'], ['kit', 'Cola e acabamentos por módulo (R$)'], ['hora', 'Hora de trabalho (R$)'], ['margem', 'Margem (%)'], ['chapaW', 'Chapa, comprimento (mm)'], ['chapaH', 'Chapa, largura (mm)'], ['kerf', 'Espessura do corte (mm)']];
+  var FIX_LABEL = { confirmat: 'Confirmat', minifix: 'Minifix', cavilha: 'Cavilha', p13: 'Parafuso 3,5 × 13', p16: 'Parafuso 3,5 × 16', p25: 'Parafuso do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
+  function renderOrc() {
+    var el = $('#s-orc'); if (!needProj('#s-orc')) return;
+    derive(); var p = proj(), c = p.cfg, B = D.budget;
+    if (!p.modulos.length) { el.innerHTML = '<div class="card"><p>Adicione módulos para calcular o orçamento.</p></div>'; return; }
+    var rows = B.rows.map(function (r) {
+      return '<tr><td>' + esc(r[0]) + '</td><td class="n">' + NF.format(r[1]) + ' ' + r[2] + '</td><td class="n">' + BR.format(r[3]) + '</td><td class="n">' + BR.format(r[1] * r[3]) + '</td></tr>';
+    }).join('');
+    var h = '<div class="cols"><div><div class="card"><h2>Itens do orçamento</h2><div class="tw"><table><thead><tr><th>Item</th><th class="n">Qtd</th><th class="n">Unitário</th><th class="n">Total</th></tr></thead><tbody>' + rows +
+      '<tr><td>Mão de obra e instalação</td><td class="n">' + NF.format(B.hours) + ' h</td><td class="n">' + BR.format(c.hora) + '</td><td class="n">' + BR.format(B.labor) + '</td></tr>' +
+      '<tr><td colspan="3"><b>Custo total</b></td><td class="n"><b>' + BR.format(B.cost) + '</b></td></tr>' +
+      '<tr><td colspan="3">Margem de ' + c.margem + '%</td><td class="n">' + BR.format(B.price - B.cost) + '</td></tr></tbody></table></div>' +
+      '<div class="bar"><span class="tag">Preço para o cliente</span><span class="total">' + BR.format(B.price) + '</span></div></div>' +
+      '<div class="card"><h2>Prévia da fita de borda</h2><div class="kpis"><div><span>Fita líquida</span><b>' + NF.format(B.fita.net) + ' m</b></div><div><span>Com perda de ' + c.perdaFita + '%</span><b>' + NF.format(B.fita.total) + ' m</b></div><div><span>Rolos de 50 m</span><b>' + B.fita.rolos + '</b></div></div>' +
+      '<div class="tw"><table><thead><tr><th>Módulo</th><th class="n">Fita (m)</th></tr></thead><tbody>' + B.fita.perMod.map(function (x) { return '<tr><td>' + esc(x.nome) + '</td><td class="n">' + NF.format(x.fita) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="help">Fita calculada nas bordas visíveis: frentes nos quatro lados, e as demais peças na borda da frente.</p></div>' +
+      '<div class="card"><h2>Prévia de parafusos e fixadores</h2><div class="tw"><table><thead><tr><th>Item</th><th class="n">Quantidade</th></tr></thead><tbody>' +
+      Object.keys(FIX_LABEL).filter(function (k) { return B.fix[k] > 0; }).map(function (k) { return '<tr><td>' + FIX_LABEL[k] + '</td><td class="n">' + B.fix[k] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="help">Estimativa pela construção e pela fixação de cada módulo: uma fixação a cada 250 mm de junção com confirmat ou minifix, e a cada 120 mm com cavilha. Confira antes de comprar.</p></div></div>' +
+      '<div><div class="card"><h2>Preços e ajustes</h2><div class="grid">' + CFG_FIELDS.map(function (f) {
+        return '<label class="f">' + f[1] + '<input type="number" inputmode="decimal" step="any" min="0" data-c="' + f[0] + '" value="' + c[f[0]] + '"></label>';
+      }).join('') + '</div>' +
+      '<h3>Fixadores (R$ por unidade)</h3><div class="grid">' + Object.keys(FIX_LABEL).map(function (k) {
+        return '<label class="f">' + FIX_LABEL[k] + '<input type="number" inputmode="decimal" step="any" min="0" data-cf="' + k + '" value="' + c.fix[k] + '"></label>';
+      }).join('') + '</div>' +
+      '<h3>Puxadores</h3><div class="grid">' + MC.PUXADORES.map(function (pu) {
+        var v = c.puxPreco[pu.id] != null ? c.puxPreco[pu.id] : pu.preco;
+        return '<label class="f">' + pu.nome + ' (R$ por ' + (pu.un === 'm' ? 'metro' : 'unidade') + ')<input type="number" inputmode="decimal" step="any" min="0" data-cp="' + pu.id + '" value="' + v + '"></label>';
+      }).join('') + '</div><p class="help">Os preços são de exemplo. Ajuste para os valores do seu fornecedor.</p></div></div></div>';
+    el.innerHTML = h;
+  }
+
+  /* ---------- tela PDF ---------- */
+  function renderPdf() {
+    var el = $('#s-pdf'); if (!needProj('#s-pdf')) return;
+    derive(); var p = proj(), c = p.cfg;
+    if (!p.modulos.length) { el.innerHTML = '<div class="card"><p>Adicione módulos para gerar o PDF.</p></div>'; return; }
+    el.innerHTML = '<div class="cols"><div class="card"><h2>Orçamento em PDF</h2>' +
+      '<label class="f">Nome da sua marcenaria<input type="text" data-p="empresa" value="' + esc(c.empresa) + '" placeholder="Aparece no topo do PDF"></label>' +
+      '<div class="grid" style="margin-top:10px"><label class="f">Validade (dias)<input type="number" inputmode="numeric" min="1" data-p="validade" value="' + c.validade + '"></label></div>' +
+      '<label class="f" style="margin-top:10px">Observações<textarea rows="3" data-p="obs" placeholder="Prazo, forma de pagamento...">' + esc(c.obs) + '</textarea></label>' +
+      '<label class="ck" style="margin-top:10px"><input type="checkbox" data-p="cortePdf"' + (c.cortePdf ? ' checked' : '') + '> Incluir o plano de corte no PDF</label>' +
+      '<div class="bar"><button class="btn" data-act="pdf-go">Baixar PDF</button><button class="btn sec" data-act="pdf-prev">Atualizar imagem</button></div></div>' +
+      '<div class="card"><h2>Imagem 3D do PDF</h2><img class="prev" id="prevImg" alt="Vista 3D do projeto"></div></div>';
+    prevImg = V.ok() ? V.snapshot(1200, 800) : '';
+    if (prevImg) $('#prevImg').src = prevImg; else $('#prevImg').replaceWith(document.createTextNode('Seu navegador não abriu o 3D, o PDF sai sem imagem.'));
+  }
+  function pdfGo() {
+    var p = proj(); if (!p) return;
+    derive();
+    try {
+      var img = V.ok() ? V.snapshot(1200, 800) : '';
+      var r = MC.makePdf({ proj: p, cli: cli(p.clienteId), D: D, img: img });
+      r.doc.save(r.name); toast('PDF gerado');
+    } catch (e) { toast('Não consegui gerar o PDF: ' + e.message); }
+  }
+
+  /* ---------- ícones dos puxadores (desenhos) ---------- */
+  var PUX_SVG = {
+    alca: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><rect class="hd" x="84" y="22" width="7" height="36" rx="3"/><rect class="hd" x="78" y="25" width="7" height="3"/><rect class="hd" x="78" y="52" width="7" height="3"/></svg>',
+    'alca-longa': '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><rect class="hd" x="84" y="12" width="7" height="56" rx="3"/><rect class="hd" x="78" y="16" width="7" height="3"/><rect class="hd" x="78" y="61" width="7" height="3"/></svg>',
+    gola: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><path class="hd" d="M14 10a4 4 0 0 1 4-4h84a4 4 0 0 1 4 4v10H14z"/><rect fill="#6b6f73" x="14" y="20" width="92" height="3"/></svg>',
+    cava: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><rect class="sl" x="84" y="22" width="10" height="36" rx="5"/><rect fill="#6b5a45" x="88" y="26" width="4" height="28" rx="2"/></svg>',
+    concha: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><path class="hd" d="M60 28c14 0 24 6 24 14s-10 12-24 12-24-4-24-12 10-14 24-14z"/><path fill="#555b60" d="M60 33c9 0 16 4 16 9s-7 8-16 8-16-3-16-8 7-9 16-9z"/></svg>',
+    bolinha: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><circle class="hd" cx="88" cy="40" r="9"/><circle fill="#7d848a" cx="85" cy="37" r="3"/></svg>',
+    chanfro: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><polygon fill="#e6cfa6" points="14,10 18,6 102,6 106,10 98,22 22,22"/><line x1="22" y1="22" x2="98" y2="22" stroke="#7a6552" stroke-width="1.5"/></svg>',
+    toque: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><circle cx="60" cy="40" r="11" fill="none" stroke="#2c3236" stroke-width="3"/><circle cx="60" cy="40" r="4" fill="#2c3236"/></svg>'
+  };
+
+  /* ---------- eventos ---------- */
+  var armT = null;
+  function arm(btn, texto, fn) {
+    if (btn.classList.contains('arm')) { clearTimeout(armT); fn(); return; }
+    var old = btn.textContent; btn.classList.add('arm'); btn.textContent = texto;
+    armT = setTimeout(function () { btn.classList.remove('arm'); btn.textContent = old; }, 3200);
+  }
+  document.addEventListener('click', function (e) {
+    var nb = e.target.closest('#nav button'); if (nb) { go(nb.getAttribute('data-s')); return; }
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var a = b.getAttribute('data-act'), id = b.getAttribute('data-id'), m, p;
+    if (a === 'cli-sel') { S.sel.c = id; var ps = S.projetos.filter(function (x) { return x.clienteId === id; }); S.sel.p = ps.length ? ps[0].id : null; selMod = null; save(); renderClientes(); renderCtx(); }
+    else if (a === 'cli-save') cliSave();
+    else if (a === 'cli-new') { S.sel.c = null; S.sel.p = null; selMod = null; renderClientes(); renderCtx(); }
+    else if (a === 'cli-del') arm(b, 'Toque de novo para excluir', function () {
+      S.projetos = S.projetos.filter(function (x) { return x.clienteId !== S.sel.c; });
+      S.clientes = S.clientes.filter(function (x) { return x.id !== S.sel.c; }); S.sel.c = null; S.sel.p = null; selMod = null; save(); renderClientes(); renderCtx();
+    });
+    else if (a === 'proj-new') {
+      var nome = ($('#pn').value || '').trim() || 'Projeto ' + (S.projetos.filter(function (x) { return x.clienteId === S.sel.c; }).length + 1);
+      projNew(nome, S.sel.c); toast('Projeto criado'); go('modulos');
+    }
+    else if (a === 'proj-quick') { projNew('Projeto rápido', S.sel.c || null); go('modulos'); }
+    else if (a === 'proj-sel') { S.sel.p = id; selMod = null; save(); go('modulos'); }
+    else if (a === 'proj-del') { e.stopPropagation(); arm(b, 'Confirmar', function () { S.projetos = S.projetos.filter(function (x) { return x.id !== id; }); if (S.sel.p === id) S.sel.p = null; save(); renderClientes(); renderCtx(); }); }
+    else if (a === 'preset') addModule(b.getAttribute('data-t'));
+    else if (a === 'mod-sel') { selMod = id; after(true); }
+    else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
+    else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
+    else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
+    else if (a === 'pux') { m = curMod(); if (m) { m[b.getAttribute('data-k')] = id; after(true); } }
+    else if (a === 'pdf-go') pdfGo();
+    else if (a === 'pdf-prev') renderPdf();
+    else if (a === 'backup') {
+      try { var blob = new Blob([JSON.stringify(S)], { type: 'application/json' }), u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = 'marcenaria-3d-dados.json'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 2000); } catch (x) { toast('Não consegui salvar a cópia'); }
+    }
+    else if (a === 'btnReset') V.resetCamera();
+  });
+  function onField(e, isChange) {
+    var t = e.target, k, m;
+    if ((k = t.getAttribute('data-k')) && (m = curMod())) { setField(m, k, t.type === 'checkbox' ? t.checked : t.value, isChange); return; }
+    var p = proj(); if (!p) return;
+    if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; save(); renderOrc(); } }
+    else if ((k = t.getAttribute('data-cf'))) { var v2 = parseFloat(t.value); if (!isNaN(v2) && isChange) { p.cfg.fix[k] = v2; save(); renderOrc(); } }
+    else if ((k = t.getAttribute('data-cp'))) { var v3 = parseFloat(t.value); if (!isNaN(v3) && isChange) { p.cfg.puxPreco[k] = v3; save(); renderOrc(); } }
+    else if ((k = t.getAttribute('data-p'))) {
+      p.cfg[k] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? (parseFloat(t.value) || 1) : t.value); save();
+    }
+  }
+  document.addEventListener('input', function (e) { onField(e, false); });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'paredeDir') { var p = proj(); if (p) { p.paredeDir = Math.max(0, parseInt(e.target.value, 10) || 0); after(false); } return; }
+    onField(e, true);
+  });
+  $('#btnReset').addEventListener('click', function () { V.resetCamera(); });
+
+  /* ---------- início ---------- */
+  load();
+  V.init($('#stage'), {
+    select: function (id) { selMod = id; after(true); },
+    move: function (id, x, y, fin) {
+      var xi = $('#modForm [data-k="x"]'), yi = $('#modForm [data-k="y"]');
+      if (id === selMod) { if (xi) xi.value = x; if (yi) yi.value = y; }
+      if (fin) after(false);
+    }
+  });
+  if (S.sel.p && !proj()) S.sel.p = null;
+  go(proj() ? 'modulos' : 'clientes');
+})();

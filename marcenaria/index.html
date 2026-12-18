@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marcenaria 3D</title>
+<meta name="theme-color" content="#5a3a22">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Marcenaria 3D</h1>
+      <p class="sub" id="ctx">Nenhum cliente selecionado</p>
+    </div>
+    <a class="lnk" href="../">Plano de corte simples</a>
+  </header>
+
+  <nav id="nav" aria-label="Telas">
+    <button data-s="clientes" class="on">Clientes</button>
+    <button data-s="modulos">Módulos</button>
+    <button data-s="corte">Plano de corte</button>
+    <button data-s="orc">Orçamento</button>
+    <button data-s="pdf">PDF</button>
+  </nav>
+
+  <section id="s-clientes" class="sec on"></section>
+
+  <section id="s-modulos" class="sec">
+    <div id="noProj" class="card" hidden></div>
+    <div id="modWrap">
+      <div class="card">
+        <div class="bar">
+          <span class="tag">Adicionar módulo</span>
+          <div class="chips" id="presetBar"></div>
+        </div>
+        <div class="stage" id="stage"><div class="hint">toque no módulo para selecionar · arraste com um dedo para mover · pinça para zoom · arraste no vazio para girar</div></div>
+        <div class="bar">
+          <button class="btn sec sm" id="btnReset">Recentralizar vista</button>
+          <label class="inl">Largura da parede (mm)
+            <input id="paredeDir" type="number" inputmode="numeric" min="0" step="1" placeholder="opcional">
+          </label>
+        </div>
+        <div id="warn" class="warn" hidden></div>
+        <div class="chips" id="modChips"></div>
+      </div>
+      <div class="card" id="modForm"></div>
+    </div>
+  </section>
+
+  <section id="s-corte" class="sec"></section>
+  <section id="s-orc" class="sec"></section>
+  <section id="s-pdf" class="sec"></section>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="model.js"></script>
+<script src="view3d.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
