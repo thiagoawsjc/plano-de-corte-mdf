@@ -1,0 +1,2 @@
+<h4 style="margin:12px 0 4px">Tamponamento de todo o projeto</h4><div class="grid"><label class="f">Espessura<select id="tampAllE"><option value="simples">Simples (15 mm)</option><option value="engrossado">Engrossado (30 mm)</option></select></label><label class="f">Largura (mm)<input type="number" id="tampAllL" min="20" max="300" value="60"></label></div><div class="bar"><button class="btn sec sm" data-act="tamp-all">Aplicar a todos os módulos</button></div>' +
+      

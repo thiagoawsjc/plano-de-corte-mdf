@@ -6,7 +6,7 @@
   var selMod = null, D = null, screen = 'clientes', prevImg = '';
   var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200] };
+  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200], tampLarg: [20, 300] };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -208,7 +208,7 @@
       '<div class="bar"><label class="ck"><input type="checkbox" data-k="fundo"' + (m.fundo ? ' checked' : '') + '> Com fundo (MDF 6 mm)</label>' +
       '<label class="f" style="min-width:200px">Tipo de fundo<select data-k="fundoTipo"' + (m.fundo ? '' : ' disabled') + '>' + opts([['sobreposto', 'Sobreposto (aplicado atrás)'], ['embutido', 'Embutido (no rasgo)']], m.fundoTipo) + '</select></label></div>' +
       '<p class="help">O fundo da gaveta é sempre embutido. Balcão costuma levar fundo sobreposto, aéreo e armário alto levam fundo embutido.</p>' +
-      '<h3>Tamponamento</h3><div class="grid">' +
+      '<h3>Tamponamento</h3><div class="grid col1"><label class="f">Espessura do tamponamento<select data-k="tampEsp">' + opts([['simples', 'Simples (15 mm)'], ['engrossado', 'Engrossado (30 mm: chapa na face, oco por dentro, sarrafo na frente e atrás)']], m.tampEsp || 'simples') + '</select></label>' + numF('tampLarg', 'Largura do tamponamento em sarrafo e do sarrafo do engrossado (mm)', m) + '</div><div class="grid">' +
       '<label class="f">Lado esquerdo<select data-k="tampEsq">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampEsq) + '</select><span class="help" id="tampE"></span></label>' +
       '<label class="f">Lado direito<select data-k="tampDir">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampDir) + '</select><span class="help" id="tampD"></span></label>' +
       '<label class="f">Em cima<select data-k="tampTopo">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Sarrafo']], m.tampTopo === 'sem' ? 'sem' : 'auto') + '</select><span class="help" id="tampT"></span></label>' +
@@ -330,6 +330,7 @@
     var h = '<summary>Ambiente: piso, paredes, janelas e portas</summary><div class="ambin">' +
       '<div class="grid col1"><label class="f">Altura padrão do chão, em mm (pés ou rodapé de todos os móveis)<input type="number" inputmode="numeric" step="1" min="0" max="300" data-a="alturaBase" value="' + p.alturaBase + '"></label></div>' +
       '<h4 style="margin:12px 0 4px">Puxador de todo o projeto</h4><div class="grid"><label class="f">Portas<select id="puxAllP">' + MC.PUXADORES.map(function (pu) { return '<option value="' + pu.id + '">' + esc(pu.nome) + '</option>'; }).join('') + '</select></label><label class="f">Gavetas<select id="puxAllG">' + MC.PUXADORES.map(function (pu) { return '<option value="' + pu.id + '">' + esc(pu.nome) + '</option>'; }).join('') + '</select></label></div><div class="bar"><button class="btn sec sm" data-act="pux-all">Aplicar a todos os módulos</button></div><p class="help">Troca o puxador de todas as portas e gavetas de uma vez. Depois você ainda pode mudar um módulo só.</p>' +
+      '<h4 style="margin:12px 0 4px">Tamponamento de todo o projeto</h4><div class="grid"><label class="f">Espessura<select id="tampAllE"><option value="simples">Simples (15 mm)</option><option value="engrossado">Engrossado (30 mm)</option></select></label><label class="f">Largura (mm)<input type="number" id="tampAllL" min="20" max="300" value="60"></label></div><div class="bar"><button class="btn sec sm" data-act="tamp-all">Aplicar a todos os módulos</button></div>' +
       '<label class="ck"><input type="checkbox" data-a="on"' + (a.on ? ' checked' : '') + '> Mostrar o ambiente (paredes e piso)</label>';
     if (a.on) {
       h += '<div class="grid col1" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
@@ -525,6 +526,7 @@
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
     else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
     else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
+    else if (a === 'tamp-all') { p = proj(); var te = $('#tampAllE').value, tl = Math.max(20, Math.min(300, parseInt($('#tampAllL').value, 10) || 60)); p.modulos.forEach(function (mm) { mm.tampEsp = te; mm.tampLarg = tl; }); touchP(); after(true); toast('Tamponamento aplicado em todos os módulos'); }
     else if (a === 'pux-all') { p = proj(); var vp = $('#puxAllP').value, vg = $('#puxAllG').value; p.modulos.forEach(function (mm) { mm.puxPorta = vp; mm.puxGaveta = vg; }); touchP(); after(true); toast('Puxador aplicado em todos os módulos'); }
     else if (a === 'pux') { m = curMod(); if (m) { m[b.getAttribute('data-k')] = id; after(true); } }
     else if (a === 'fix-del') { p = proj(); p.cfg.fixOff[id] = true; touchP(); save(); renderOrc(); }
