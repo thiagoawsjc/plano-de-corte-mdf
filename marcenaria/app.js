@@ -62,7 +62,7 @@
   function curMod() { var p = proj(); if (!p) return null; for (var i = 0; i < p.modulos.length; i++) if (p.modulos[i].id === selMod) return p.modulos[i]; return null; }
 
   function wallsOf(p) {
-    return p.amb && p.amb.on ? { esq: !!p.amb.esq, dir: p.amb.dir ? p.amb.W : 0 } : { esq: true, dir: p.paredeDir || 0 };
+    return p.amb && p.amb.on ? { esq: !!p.amb.esq, dir: p.amb.dir ? p.amb.W : 0, teto: p.amb.H } : { esq: true, dir: p.paredeDir || 0, teto: 0 };
   }
   function derive() {
     var p = proj(); D = null; if (!p) return;
@@ -203,21 +203,53 @@
       '<p class="help">O fundo da gaveta é sempre embutido. Balcão costuma levar fundo sobreposto, aéreo e armário alto levam fundo embutido.</p>' +
       '<h3>Tamponamento</h3><div class="grid">' +
       '<label class="f">Lado esquerdo<select data-k="tampEsq">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampEsq) + '</select><span class="help" id="tampE"></span></label>' +
-      '<label class="f">Lado direito<select data-k="tampDir">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampDir) + '</select><span class="help" id="tampD"></span></label></div>' +
-      '<p class="help">Automático: chapa inteira se o lado ficar exposto, sarrafo se encostar na parede ou em outro módulo. O tampão fica dentro da largura total do módulo.</p>' +
+      '<label class="f">Lado direito<select data-k="tampDir">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampDir) + '</select><span class="help" id="tampD"></span></label>' +
+      '<label class="f">Em cima<select data-k="tampTopo">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampTopo) + '</select><span class="help" id="tampT"></span></label>' +
+      '<label class="f">Embaixo<select data-k="tampBase">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampBase) + '</select><span class="help" id="tampB"></span></label></div>' +
+      '<p class="help">Automático: chapa inteira se o lado ficar exposto, sarrafo se encostar na parede ou em outro módulo. Os tampões ficam dentro das medidas totais do módulo (o corpo fica menor).</p>' +
       '<h3>Acabamento das frentes</h3><div class="sw">' + MC.FINISHES.map(function (fi) {
         return '<button data-act="acab" data-v="' + fi.id + '" class="' + (fi.id === m.acab ? 'on' : '') + '" aria-pressed="' + (fi.id === m.acab) + '"><i style="background:linear-gradient(90deg,' + fi.cor + ',' + fi.veio + ' 50%,' + fi.cor + ')"></i>' + fi.nome + '</button>';
       }).join('') + '</div>' +
       (m.portas > 0 ? '<h3>Puxador das portas</h3>' + pickers(m, 'porta', 'puxPorta') : '') +
       (m.gavetas > 0 ? '<h3>Puxador das gavetas</h3>' + pickers(m, 'gaveta', 'puxGaveta') : '') +
       '<div class="bar"><button class="btn sec" data-act="mod-dup">Duplicar</button><button class="btn del" data-act="mod-del">Excluir módulo</button></div>';
+    wrapSections(f);
     tampTxt();
   }
+  var closed = {};
+  function wrapSections(f) {
+    var kids = Array.prototype.slice.call(f.children), cur = null, body = null;
+    kids.forEach(function (n, i) {
+      if (i === 0 && n.tagName === 'H2') {
+        n.className = 'mintog'; n.setAttribute('role', 'button'); n.setAttribute('tabindex', '0');
+        n.setAttribute('aria-expanded', closed.__all ? 'false' : 'true');
+        n.innerHTML = '<span class="car">' + (closed.__all ? '▸' : '▾') + '</span> ' + n.textContent;
+        return;
+      }
+      if (n.tagName === 'H3') {
+        cur = document.createElement('details'); cur.className = 'mdet';
+        var key = n.textContent; cur.setAttribute('data-key', key); cur.open = !closed[key];
+        var sm = document.createElement('summary'); sm.textContent = key; cur.appendChild(sm);
+        f.insertBefore(cur, n); f.removeChild(n); return;
+      }
+      if (cur) cur.appendChild(n);
+    });
+    f.classList.toggle('allmin', !!closed.__all);
+  }
+  document.addEventListener('toggle', function (e) {
+    var d = e.target; if (d && d.classList && d.classList.contains('mdet')) closed[d.getAttribute('data-key')] = !d.open;
+  }, true);
+  document.addEventListener('click', function (e) {
+    var h = e.target.closest('#modForm h2.mintog'); if (!h) return;
+    closed.__all = !closed.__all; renderForm();
+  });
   function tampTxt() {
     var m = curMod(); if (!m || !D) return; var inf = D.infos[m.id]; if (!inf) return;
     function t(v, mode) { return v === 'chapa' ? (mode === 'auto' ? 'Lado exposto: chapa inteira' : 'Chapa inteira') : v === 'sarrafo' ? (mode === 'auto' ? 'Encosta na parede ou no vizinho: sarrafo' : 'Sarrafo de 60 mm') : ''; }
-    var e = $('#tampE'), d = $('#tampD');
+    var e = $('#tampE'), d = $('#tampD'), tt = $('#tampT'), tb = $('#tampB');
     if (e) e.textContent = t(inf.tE, m.tampEsq); if (d) d.textContent = t(inf.tD, m.tampDir);
+    function tv(v, mode, topo) { return v === 'chapa' ? (mode === 'auto' ? 'Fica à vista: chapa inteira' : 'Chapa inteira') : v === 'sarrafo' ? (mode === 'auto' ? (topo ? 'Encosta no teto ou em outro módulo: sarrafo' : 'Encosta no chão ou em outro módulo: sarrafo') : 'Sarrafo de 60 mm') : ''; }
+    if (tt) tt.textContent = tv(inf.tT, m.tampTopo, true); if (tb) tb.textContent = tv(inf.tB, m.tampBase, false);
   }
   function after(rerenderForm) {
     touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt();

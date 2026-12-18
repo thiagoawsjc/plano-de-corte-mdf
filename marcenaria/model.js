@@ -69,6 +69,7 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'sem', tampDir: 'sem',      // 'sem', 'auto', 'chapa', 'sarrafo'
+      tampTopo: 'sem', tampBase: 'sem',    // idem, para cima e para baixo
       puxPorta: tipo === 'aereo' ? 'gola' : 'alca',
       puxGaveta: 'alca'
     };
@@ -88,19 +89,35 @@
     return (wall || nb) ? 'sarrafo' : 'chapa';
   }
   /* walls: { esq: há parede à esquerda (em x = 0), dir: posição x da parede da direita, 0 se não houver } */
+  function resolveTampV(mode, m, side, all, walls) {
+    if (!mode || mode === 'sem') return null;
+    if (mode === 'chapa' || mode === 'sarrafo') return mode;
+    var xOver = function (o) { return o.x < m.x + m.W - 20 && o.x + o.W > m.x + 20; };
+    var cover;
+    if (side === 'topo') {
+      cover = (walls.teto > 0 && Math.abs(m.y + m.H - walls.teto) <= 20) ||
+        all.some(function (o) { return o.id !== m.id && xOver(o) && Math.abs(o.y - (m.y + m.H)) <= 20; });
+    } else {
+      cover = (m.y <= 20 && m.base === 'nenhum') ||
+        all.some(function (o) { return o.id !== m.id && xOver(o) && Math.abs(o.y + o.H - m.y) <= 20; });
+    }
+    return cover ? 'sarrafo' : 'chapa';
+  }
   MC.tampInfo = function (m, all, walls) {
-    return { esq: resolveTamp(m.tampEsq, m, 'esq', all, walls), dir: resolveTamp(m.tampDir, m, 'dir', all, walls) };
+    return { esq: resolveTamp(m.tampEsq, m, 'esq', all, walls), dir: resolveTamp(m.tampDir, m, 'dir', all, walls),
+      topo: resolveTampV(m.tampTopo, m, 'topo', all, walls), base: resolveTampV(m.tampBase, m, 'base', all, walls) };
   };
 
   /* ---------- peças de um módulo ----------
      Coordenadas locais: x e z centrados no módulo, y a partir do chão do módulo. */
   MC.buildPieces = function (m, all, walls) {
     var W = m.W, H = m.H, D = m.D, out = [];
-    var tp = MC.tampInfo(m, all, walls), tE = tp.esq, tD = tp.dir;
+    var tp = MC.tampInfo(m, all, walls), tE = tp.esq, tD = tp.dir, tT = tp.topo, tB = tp.base;
     var Wc = W - (tE ? T : 0) - (tD ? T : 0);
     var dx = ((tE ? T : 0) - (tD ? T : 0)) / 2;
-    var hb = m.base === 'nenhum' ? 0 : Math.max(0, Math.min(m.hb || 0, H - 200));
-    var Hc = H - hb;                                   // altura do corpo, sem pé ou rodapé
+    var hb0 = m.base === 'nenhum' ? 0 : Math.max(0, Math.min(m.hb || 0, H - 200));
+    var hb = hb0 + (tB ? T : 0);                       // fundo do corpo (acima do pé e do tampão de baixo)
+    var Hc = H - hb - (tT ? T : 0);                                   // altura do corpo, sem pé ou rodapé
     var emb = m.fundo && m.fundoTipo === 'embutido';
     var sob = m.fundo && m.fundoTipo !== 'embutido';
     var backExtra = sob ? FUNDO : 0;
@@ -199,21 +216,33 @@
       }
     }
     tamp(tE, -1); tamp(tD, 1);
+    function tampH(mode, topo) {
+      if (!mode) return;
+      var nm = topo ? 'superior' : 'inferior', y = topo ? H - T / 2 : hb0 + T / 2;
+      if (mode === 'chapa') {
+        var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', W, D, W, T, D, 0, y, 0);
+        p.fita = W;
+      } else {
+        var q = add('Tamponamento ' + nm + ' (sarrafo)', 'tampon', W, 60, W, T, 60, 0, y, D / 2 - 30);
+        q.fita = W;
+      }
+    }
+    tampH(tT, true); tampH(tB, false);
 
     // pés ou rodapé
     var pes = 0;
-    if (m.base === 'rodape' && hb > 0) {
-      add('Rodapé', 'carcaca', Wc, hb, Wc, hb, T, dx, hb / 2, D / 2 - 60);
-    } else if (m.base === 'pes' && hb > 0) {
+    if (m.base === 'rodape' && hb0 > 0) {
+      add('Rodapé', 'carcaca', Wc, hb0, Wc, hb0, T, dx, hb0 / 2, D / 2 - 60);
+    } else if (m.base === 'pes' && hb0 > 0) {
       var px = Wc / 2 - 60, pz = D / 2 - 60;
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
-        add('Pé regulável', 'ferragem', 0, 0, 40, hb, 40, dx + c[0] * px, hb / 2, c[1] * pz);
+        add('Pé regulável', 'ferragem', 0, 0, 40, hb0, 40, dx + c[0] * px, hb0 / 2, c[1] * pz);
       });
       pes = 4;
     }
 
     var anyDrawerJoints = drawers;
-    return { pieces: out, Wc: Wc, dx: dx, hb: hb, Hc: Hc, backExtra: backExtra, tE: tE, tD: tD, joints: joints, drawerJoints: anyDrawerJoints, pes: pes };
+    return { pieces: out, Wc: Wc, dx: dx, hb: hb0, Hc: Hc, backExtra: backExtra, tE: tE, tD: tD, tT: tT, tB: tB, joints: joints, drawerJoints: anyDrawerJoints, pes: pes };
   };
 
   /* ---------- plano de corte: prateleiras de corte com giro de 90° ---------- */
