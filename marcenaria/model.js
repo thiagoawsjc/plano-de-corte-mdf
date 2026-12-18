@@ -101,12 +101,16 @@
     if (!mode || mode === 'sem') return null;
     if (mode === 'chapa' || mode === 'sarrafo') return mode;
     var wall = side === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
+    var shallow = false;   // vizinho encostado que é mais raso: sobra uma parte do lado do módulo à mostra
     var nb = all.some(function (o) {
       if (o.id === m.id) return false;
       var yOver = o.y < m.y + m.H && o.y + o.H > m.y;
       if (!yOver) return false;
-      return side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
+      var hit = side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
+      if (hit && MC.prof(o) < MC.prof(m) - 5) shallow = true;
+      return hit;
     });
+    if (shallow && !wall) return 'chapa';   // módulo mais fundo encostado num mais raso: chapa inteira, não sarrafo
     return (wall || nb) ? 'sarrafo' : 'chapa';
   }
   /* walls: { esq: há parede à esquerda (em x = 0), dir: posição x da parede da direita, 0 se não houver } */
