@@ -4,7 +4,7 @@
   var MC = window.MC, S = 0.01;
   var V = MC.view = {};
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
-  var panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
+  var doorsMode = 'closed', panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
   var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
@@ -222,6 +222,7 @@
       var g = new THREE.Group(); g.userData.mod = m.id;
       var selected = m.id === sel;
       info.pieces.forEach(function (pc) {
+        if (doorsMode === 'hidden' && pc.type === 'frente') return;
         var geo = new THREE.BoxGeometry(pc.sx * S, pc.sy * S, pc.sz * S);
         if (pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento') scaleUV(geo, pc.sx, pc.sy, pc.sz, 1000);
         var mesh = new THREE.Mesh(geo, matFor(pc, m, selected));
@@ -230,7 +231,12 @@
         var ed = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x2b2118, transparent: true, opacity: 0.4 }));
         mesh.add(ed);
         if (pc.type === 'frente') addHandle(mesh, pc, pc.handle === 'porta' ? m.puxPorta : m.puxGaveta);
-        g.add(mesh);
+        if (doorsMode === 'open' && pc.type === 'frente' && pc.handle === 'porta') {
+          var hs = pc.hs || 1, pv = new THREE.Group();
+          pv.position.set(pc.x * S - hs * pc.sx * S / 2, pc.y * S, pc.z * S);
+          mesh.position.set(hs * pc.sx * S / 2, 0, 0);
+          pv.rotation.y = -hs * 1.75; pv.add(mesh); g.add(pv);
+        } else g.add(mesh);
       });
       if (dimsOn) addDims(g, m);
       if (selected) {
@@ -311,6 +317,7 @@
     cam.tx = (b.x / 2) * S; cam.ty = b.y * S * 0.45; cam.tz = 3;
   }
   V.setDims = function (on) { dimsOn = !!on; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
+  V.setDoors = function (mode) { doorsMode = mode; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
   V.setPan = function (on) { panMode = !!on; };
   V.setMove = function (on) { moveOn = !!on; };
   V.resetCamera = function () { userCam = false; cam.th = 0.42; cam.ph = 1.28; fit(); };
@@ -447,6 +454,7 @@
   /* ---------- foto para o PDF ---------- */
   V.snapshot = function (w, h) {
     if (!ok) return '';
+    var prevDoors = doorsMode; if (prevDoors !== 'closed' && mods.length) { doorsMode = 'closed'; V.update(mods, infos, selId, paredeDir); }
     var save = { th: cam.th, ph: cam.ph, dist: cam.dist, tx: cam.tx, ty: cam.ty, tz: cam.tz, u: userCam };
     var cw = el.clientWidth, chh = el.clientHeight, pr = renderer.getPixelRatio();
     try {
@@ -461,6 +469,7 @@
     finally {
       grid.visible = !room; dimSprites.forEach(function (sp) { sp.visible = false; }); renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(pr);
       if (cw && chh) { renderer.setSize(cw, chh, false); camera.aspect = cw / chh; camera.updateProjectionMatrix(); }
+      if (prevDoors !== 'closed' && mods.length) { doorsMode = prevDoors; V.update(mods, infos, selId, paredeDir); }
       cam.th = save.th; cam.ph = save.ph; cam.dist = save.dist; cam.tx = save.tx; cam.ty = save.ty; cam.tz = save.tz; userCam = save.u;
     }
   };

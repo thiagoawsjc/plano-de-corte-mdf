@@ -561,6 +561,10 @@
     this.textContent = on ? 'Cotas: ligadas' : 'Cotas: desligadas';
     V.setDims(on);
   });
+  var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;
+  $('#btnDoors').addEventListener('click', function () {
+    doorsI = (doorsI + 1) % DOORS.length; this.textContent = DOORS[doorsI][1]; V.setDoors(DOORS[doorsI][0]);
+  });
   $('#btnPan').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
