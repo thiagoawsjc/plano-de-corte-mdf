@@ -4,7 +4,7 @@
   var MC = window.MC, S = 0.01;
   var V = MC.view = {};
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
-  var doorsMode = 'closed', panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
+  var snapAll = false, doorsMode = 'closed', panMode = false, moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
   var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
@@ -167,13 +167,13 @@
     addLabel(g, mid, txt, def);
   }
   function addDims(g, m) {
-    var w = m.W * S, h = m.H * S, d = m.D * S, o = 1.0;
-    dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm', { act: 'size', id: m.id, k: 'W' });
-    dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
-    dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), m.D + ' mm', { act: 'size', id: m.id, k: 'D' });
+    var w = m.W * S, h = m.H * S, d = m.D * S, o = 1.0, own = snapAll || m.id === selId;
+    if (own) dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm', { act: 'size', id: m.id, k: 'W' });
+    if (own) dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
+    if (own) dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), m.D + ' mm', { act: 'size', id: m.id, k: 'D' });
     if (m.x > 5) dimLine(g, new THREE.Vector3(-w / 2 - m.x * S, h * 0.25, d / 2), new THREE.Vector3(-w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
     if (m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
-    addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
+    if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
   }
   var gapGroup = null;
   function addGaps() {
@@ -454,7 +454,7 @@
   /* ---------- foto para o PDF ---------- */
   V.snapshot = function (w, h) {
     if (!ok) return '';
-    var prevDoors = doorsMode; if (prevDoors !== 'closed' && mods.length) { doorsMode = 'closed'; V.update(mods, infos, selId, paredeDir); }
+    var prevDoors = doorsMode; snapAll = true; if (mods.length) { doorsMode = 'closed'; V.update(mods, infos, selId, paredeDir); }
     var save = { th: cam.th, ph: cam.ph, dist: cam.dist, tx: cam.tx, ty: cam.ty, tz: cam.tz, u: userCam };
     var cw = el.clientWidth, chh = el.clientHeight, pr = renderer.getPixelRatio();
     try {
@@ -469,7 +469,7 @@
     finally {
       grid.visible = !room; dimSprites.forEach(function (sp) { sp.visible = false; }); renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(pr);
       if (cw && chh) { renderer.setSize(cw, chh, false); camera.aspect = cw / chh; camera.updateProjectionMatrix(); }
-      if (prevDoors !== 'closed' && mods.length) { doorsMode = prevDoors; V.update(mods, infos, selId, paredeDir); }
+      snapAll = false; if (mods.length) { doorsMode = prevDoors; V.update(mods, infos, selId, paredeDir); }
       cam.th = save.th; cam.ph = save.ph; cam.dist = save.dist; cam.tx = save.tx; cam.ty = save.ty; cam.tz = save.tz; userCam = save.u;
     }
   };
