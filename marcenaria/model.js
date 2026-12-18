@@ -50,7 +50,7 @@
 
   MC.DEFAULT_CFG = {
     chapaW: 2750, chapaH: 1850, kerf: 4,
-    p15: 290, p6: 118, fita: 1.9, perdaFita: 10,
+    p15: 290, p15cor: 340, precoCor: {}, chapasManual: false, chapasQtd: {}, p6: 118, fita: 1.9, perdaFita: 10,
     dob: 12, corr: 48, pe: 6, sup: 18, kit: 35, hora: 45, margem: 35,
     fix: { confirmat: 0.35, minifix: 1.9, cavilha: 0.10, p13: 0.06, p16: 0.08, p25: 0.10, pino: 0.30, bucha: 0.80 },
     puxPreco: {},
@@ -319,6 +319,29 @@
   };
 
   /* ---------- orçamento ---------- */
+  /* chapas de 15 mm por cor: parte interna em branco, frentes e tamponamentos na cor do acabamento */
+  MC.sheetGroups = function (all, mods, cfg) {
+    var acab = {}; mods.forEach(function (m) { acab[m.id] = m.acab; });
+    var by = {}, order = [];
+    all.filter(function (x) { return x.mat === '15'; }).forEach(function (pc) {
+      var fin = MC.finish(acab[pc.modId]), ext = pc.type === 'frente' || pc.type === 'tampon';
+      var white = !ext || fin.id === 'branco', key = white ? 'branco' : 'cor:' + fin.id;
+      if (!by[key]) {
+        by[key] = { key: key, fin: fin.id, list: [], nome: white ? 'MDF 15 mm branco (parte interna)' : 'MDF 15 mm ' + fin.nome + ' (frentes e tamponamentos)', cor: white ? '#f2f0ea' : fin.cor };
+        order.push(key);
+      }
+      by[key].list.push(pc);
+    });
+    order.sort(function (a, b) { return a === 'branco' ? -1 : b === 'branco' ? 1 : 0; });
+    return order.map(function (k) {
+      var g = by[k];
+      g.plan = MC.packCuts(g.list, cfg.chapaW, cfg.chapaH, cfg.kerf);
+      g.preco = k === 'branco' ? cfg.p15 : (cfg.precoCor && cfg.precoCor[g.fin] != null ? cfg.precoCor[g.fin] : cfg.p15cor);
+      g.calc = g.plan.sheets.length;
+      g.qtd = cfg.chapasManual && cfg.chapasQtd && cfg.chapasQtd[k] != null ? cfg.chapasQtd[k] : g.calc;
+      return g;
+    });
+  };
   MC.calcBudget = function (p, D) {
     var cfg = p.cfg, fx = cfg.fix;
     var rows = [], mods = p.modulos;
@@ -346,7 +369,7 @@
     });
 
     var fitaTotal = tot.fita * (1 + cfg.perdaFita / 100);
-    rows.push(['MDF 15 mm, chapa ' + cfg.chapaW + ' × ' + cfg.chapaH, D.plan15.sheets.length, 'chapa', cfg.p15]);
+    D.groups.forEach(function (g) { rows.push([g.nome + ', chapa ' + cfg.chapaW + ' × ' + cfg.chapaH, g.qtd, 'chapa', g.preco]); });
     rows.push(['MDF 6 mm (fundos)', D.plan6.sheets.length, 'chapa', cfg.p6]);
     rows.push(['Fita de borda (com ' + cfg.perdaFita + '% de perda)', +fitaTotal.toFixed(1), 'm', cfg.fita]);
     rows.push(['Dobradiça com amortecedor', dob, 'un', cfg.dob]);

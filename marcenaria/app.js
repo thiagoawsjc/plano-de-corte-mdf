@@ -74,8 +74,11 @@
     });
     var c = p.cfg;
     D = { infos: infos, all: all,
-      plan15: MC.packCuts(all.filter(function (x) { return x.mat === '15'; }), c.chapaW, c.chapaH, c.kerf),
+      groups: MC.sheetGroups(all, p.modulos, c),
       plan6: MC.packCuts(all.filter(function (x) { return x.mat === '6'; }), c.chapaW, c.chapaH, c.kerf), over: [] };
+    var ns = 0, us = 0, ov = [], shs = [];
+    D.groups.forEach(function (g) { ns += g.plan.sheets.length; us += g.plan.util * g.plan.sheets.length; ov = ov.concat(g.plan.over); shs = shs.concat(g.plan.sheets); });
+    D.plan15 = { sheets: shs, util: ns ? us / ns : 0, over: ov };
     D.budget = MC.calcBudget(p, D);
     for (var i = 0; i < p.modulos.length; i++) for (var j = i + 1; j < p.modulos.length; j++) {
       var a = p.modulos[i], b = p.modulos[j];
@@ -372,7 +375,7 @@
     var h = '<div class="card"><div class="kpis"><div><span>Chapas 15 mm</span><b>' + D.plan15.sheets.length + '</b></div><div><span>Aproveitamento</span><b>' + Math.round(D.plan15.util * 100) + '%</b></div>' +
       (D.plan6.sheets.length ? '<div><span>Chapas 6 mm (fundo)</span><b>' + D.plan6.sheets.length + '</b></div>' : '') + '<div><span>Chapa</span><b>' + c.chapaW + ' × ' + c.chapaH + '</b></div></div>' +
       '<div class="chips">' + p.modulos.map(function (m, i) { return '<span class="chip"><span class="sw0" style="background:' + hslCss(i) + '"></span>' + esc(m.nome) + '</span>'; }).join('') + '</div></div>';
-    [['MDF 15 mm', D.plan15], ['MDF 6 mm', D.plan6]].forEach(function (g) {
+    D.groups.map(function (g) { return [g.nome, g.plan]; }).concat([['MDF 6 mm', D.plan6]]).forEach(function (g) {
       g[1].sheets.forEach(function (sh, i) {
         var u = sh.items.reduce(function (s, it) { return s + it.w * it.h; }, 0) / (c.chapaW * c.chapaH);
         h += '<div class="card sheetc"><div class="cap"><span>' + g[0] + ' · chapa ' + (i + 1) + '</span><span>' + Math.round(u * 100) + '% usada · ' + sh.items.length + ' peças</span></div>' + sheetSvg(sh, c.chapaW, c.chapaH) + '</div>';
@@ -391,7 +394,7 @@
   }
 
   /* ---------- tela Orçamento ---------- */
-  var CFG_FIELDS = [['p15', 'Chapa MDF 15 mm (R$)'], ['p6', 'Chapa MDF 6 mm (R$)'], ['fita', 'Fita de borda (R$ por m)'], ['perdaFita', 'Perda da fita (%)'], ['dob', 'Dobradiça (R$)'], ['corr', 'Corrediça, par (R$)'], ['pe', 'Pé regulável (R$)'], ['sup', 'Suporte de aéreo (R$)'], ['kit', 'Cola e acabamentos por módulo (R$)'], ['hora', 'Hora de trabalho (R$)'], ['margem', 'Margem (%)'], ['chapaW', 'Chapa, comprimento (mm)'], ['chapaH', 'Chapa, largura (mm)'], ['kerf', 'Espessura do corte (mm)']];
+  var CFG_FIELDS = [['p15', 'Chapa MDF 15 mm branco (R$)'], ['p15cor', 'Chapa MDF 15 mm de cor, preço padrão (R$)'], ['p6', 'Chapa MDF 6 mm (R$)'], ['fita', 'Fita de borda (R$ por m)'], ['perdaFita', 'Perda da fita (%)'], ['dob', 'Dobradiça (R$)'], ['corr', 'Corrediça, par (R$)'], ['pe', 'Pé regulável (R$)'], ['sup', 'Suporte de aéreo (R$)'], ['kit', 'Cola e acabamentos por módulo (R$)'], ['hora', 'Hora de trabalho (R$)'], ['margem', 'Margem (%)'], ['chapaW', 'Chapa, comprimento (mm)'], ['chapaH', 'Chapa, largura (mm)'], ['kerf', 'Espessura do corte (mm)']];
   var FIX_LABEL = { confirmat: 'Parafuso de junção 7 × 50', minifix: 'Parafuso escondido (tambor)', cavilha: 'Pino de madeira 8 × 30', p13: 'Parafuso 3,5 × 13', p16: 'Parafuso 3,5 × 16', p25: 'Parafuso do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
   function renderOrc() {
     var el = $('#s-orc'); if (!needProj('#s-orc')) return;
@@ -405,6 +408,14 @@
       '<tr><td colspan="3"><b>Custo total</b></td><td class="n"><b>' + BR.format(B.cost) + '</b></td></tr>' +
       '<tr><td colspan="3">Margem de ' + c.margem + '%</td><td class="n">' + BR.format(B.price - B.cost) + '</td></tr></tbody></table></div>' +
       '<div class="bar"><span class="tag">Preço para o cliente</span><span class="total">' + BR.format(B.price) + '</span></div></div>' +
+      '<div class="card"><h2>Chapas de 15 mm por cor</h2><p class="help">A parte interna (laterais, base, prateleiras, gavetas) usa chapa branca. Frentes e tamponamentos usam a cor do acabamento de cada módulo. Cada grupo é cortado e contado separado.</p>' +
+      '<div class="tw"><table><thead><tr><th>Chapa</th><th class="n">Calculado</th><th class="n">Quantidade</th><th class="n">Preço da chapa (R$)</th></tr></thead><tbody>' + D.groups.map(function (g) {
+        var pin = g.key === 'branco' ? '<input type="number" inputmode="decimal" step="0.01" min="0" data-c="p15" value="' + c.p15 + '">' : '<input type="number" inputmode="decimal" step="0.01" min="0" data-pc="' + g.fin + '" value="' + g.preco + '">';
+        var qin = c.chapasManual ? '<input type="number" inputmode="numeric" step="1" min="0" data-qc="' + g.key + '" value="' + g.qtd + '">' : g.qtd;
+        return '<tr><td><span class="sw0" style="background:' + g.cor + ';border:1px solid #8a7a64"></span>' + esc(g.nome) + '</td><td class="n">' + g.calc + '</td><td class="n">' + qin + '</td><td class="n">' + pin + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<label class="ck"><input type="checkbox" data-p="chapasManual"' + (c.chapasManual ? ' checked' : '') + '> Informar a quantidade de chapas manualmente</label>' +
+      '<p class="help">Ligado, você digita quantas chapas comprar de cada cor, e o orçamento usa o que você digitou.</p></div>' +
       '<div class="card"><h2>Prévia da fita de borda</h2><div class="kpis"><div><span>Fita líquida</span><b>' + NF.format(B.fita.net) + ' m</b></div><div><span>Com perda de ' + c.perdaFita + '%</span><b>' + NF.format(B.fita.total) + ' m</b></div><div><span>Rolos de 50 m</span><b>' + B.fita.rolos + '</b></div></div>' +
       '<div class="tw"><table><thead><tr><th>Módulo</th><th class="n">Fita (m)</th></tr></thead><tbody>' + B.fita.perMod.map(function (x) { return '<tr><td>' + esc(x.nome) + '</td><td class="n">' + NF.format(x.fita) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<p class="help">Fita calculada nas bordas visíveis: frentes nos quatro lados, e as demais peças na borda da frente.</p></div>' +
@@ -513,11 +524,14 @@
     var p = proj(); if (!p) return;
     if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }
     if ((k = t.getAttribute('data-f'))) { abSet(t, isChange); return; }
-    if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; touchP(); save(); renderOrc(); } }
-    else if ((k = t.getAttribute('data-cf'))) { var v2 = parseFloat(t.value); if (!isNaN(v2) && isChange) { p.cfg.fix[k] = v2; touchP(); save(); renderOrc(); } }
-    else if ((k = t.getAttribute('data-cp'))) { var v3 = parseFloat(t.value); if (!isNaN(v3) && isChange) { p.cfg.puxPreco[k] = v3; touchP(); save(); renderOrc(); } }
+    if ((k = t.getAttribute('data-c'))) { var v = parseFloat(t.value); if (!isNaN(v) && isChange) { p.cfg[k] = v; touchP(); save(); setTimeout(renderOrc, 0); } }
+    else if ((k = t.getAttribute('data-cf'))) { var v2 = parseFloat(t.value); if (!isNaN(v2) && isChange) { p.cfg.fix[k] = v2; touchP(); save(); setTimeout(renderOrc, 0); } }
+    else if ((k = t.getAttribute('data-pc'))) { var v4 = parseFloat(t.value); if (!isNaN(v4) && isChange) { p.cfg.precoCor[k] = v4; touchP(); save(); setTimeout(renderOrc, 0); } }
+    else if ((k = t.getAttribute('data-qc'))) { var v5 = parseInt(t.value, 10); if (!isNaN(v5) && v5 >= 0 && isChange) { p.cfg.chapasQtd[k] = v5; touchP(); save(); setTimeout(renderOrc, 0); } }
+    else if ((k = t.getAttribute('data-cp'))) { var v3 = parseFloat(t.value); if (!isNaN(v3) && isChange) { p.cfg.puxPreco[k] = v3; touchP(); save(); setTimeout(renderOrc, 0); } }
     else if ((k = t.getAttribute('data-p'))) {
       p.cfg[k] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? (parseFloat(t.value) || 1) : t.value); touchP(); save();
+      if (k === 'chapasManual') { if (t.checked) { derive(); p.cfg.chapasQtd = {}; D.groups.forEach(function (g) { p.cfg.chapasQtd[g.key] = g.calc; }); save(); } setTimeout(renderOrc, 0); }
     }
   }
   document.addEventListener('input', function (e) { onField(e, false); });

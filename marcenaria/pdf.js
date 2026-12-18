@@ -85,7 +85,7 @@
 
     // plano de corte (uso interno)
     if (cfg.cortePdf) {
-      var groups = [['MDF 15 mm', D.plan15], ['MDF 6 mm (fundos)', D.plan6]];
+      var groups = D.groups.map(function (g) { return [g.nome, g.plan]; }).concat([['MDF 6 mm (fundos)', D.plan6]]);
       var SW = cfg.chapaW, SH = cfg.chapaH, sc = (PW - 2 * M) / SW, bh = SH * sc;
       doc.addPage(); y = 18;
       doc.setTextColor(ink[0], ink[1], ink[2]); doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
