@@ -4,7 +4,7 @@
   var MC = window.MC, S = 0.01;
   var V = MC.view = {};
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
-  var moveOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
+  var moveOn = true, dimsOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
   var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
@@ -92,6 +92,62 @@
   }
 
   /* ---------- montagem da cena ---------- */
+  function txtSprite(txt) {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    var x = c.getContext('2d'); x.font = '700 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    var w = x.measureText(txt).width + 24;
+    x.fillStyle = 'rgba(255,255,255,0.92)'; x.fillRect(128 - w / 2, 8, w, 48);
+    x.strokeStyle = '#2b2118'; x.lineWidth = 2; x.strokeRect(128 - w / 2, 8, w, 48);
+    x.fillStyle = '#2b2118'; x.fillText(txt, 128, 33);
+    var t = new THREE.CanvasTexture(c);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+    sp.scale.set(2.6, 0.65, 1); sp.renderOrder = 998; sp.raycast = function () {};
+    return sp;
+  }
+  function dimLine(g, a, b, txt) {
+    var pts = [a, b], ax = new THREE.Vector3().subVectors(b, a).normalize();
+    var perp = Math.abs(ax.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    [a, b].forEach(function (p) { pts.push(p.clone().addScaledVector(perp, -0.12), p.clone().addScaledVector(perp, 0.12)); });
+    var geo = new THREE.BufferGeometry().setFromPoints(pts);
+    var ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x1b6b8a, depthTest: false, transparent: true }));
+    ln.renderOrder = 997; ln.raycast = function () {};
+    // segmentos: a-b, depois os dois traços de cada ponta
+    var idx = [0, 1, 2, 3, 4, 5]; geo.setIndex(idx);
+    g.add(ln);
+    var sp = txtSprite(txt); sp.position.copy(a).add(b).multiplyScalar(0.5); g.add(sp);
+  }
+  function addDims(g, m) {
+    var w = m.W * S, h = m.H * S, d = m.D * S, o = 1.0;
+    dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm');
+    dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm');
+    dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), m.D + ' mm');
+  }
+  var gapGroup = null;
+  function addGaps() {
+    if (gapGroup) { scene.remove(gapGroup); gapGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); gapGroup = null; }
+    if (!dimsOn || mods.length < 2) return;
+    gapGroup = new THREE.Group();
+    function zf(m) { var i = infos[m.id]; return ((m.D + (i ? i.backExtra : 0)) * S) + 0.05; }
+    mods.forEach(function (a) {
+      var best = null, bestH = null;
+      mods.forEach(function (b) {
+        if (a === b) return;
+        var ox0 = Math.max(a.x, b.x), ox1 = Math.min(a.x + a.W, b.x + b.W);
+        if (ox1 - ox0 > 50) {
+          var gv = b.y - (a.y + a.H);
+          if (gv > 5 && gv < 3000 && (!best || gv < best.g)) best = { g: gv, b: b, x: (ox0 + ox1) / 2 };
+        }
+        var oy0 = Math.max(a.y, b.y), oy1 = Math.min(a.y + a.H, b.y + b.H);
+        if (oy1 - oy0 > 50) {
+          var gh = b.x - (a.x + a.W);
+          if (gh > 5 && gh < 3000 && (!bestH || gh < bestH.g)) bestH = { g: gh, b: b, y: (oy0 + oy1) / 2 };
+        }
+      });
+      if (best) { var z = Math.max(zf(a), zf(best.b)); dimLine(gapGroup, new THREE.Vector3(best.x * S, (a.y + a.H) * S, z), new THREE.Vector3(best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm'); }
+      if (bestH) { var z2 = Math.max(zf(a), zf(bestH.b)); dimLine(gapGroup, new THREE.Vector3((a.x + a.W) * S, bestH.y * S, z2), new THREE.Vector3(bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm'); }
+    });
+    scene.add(gapGroup);
+  }
   function clearGroups() {
     Object.keys(groups).forEach(function (k) {
       var g = groups[k]; scene.remove(g);
@@ -123,6 +179,7 @@
         if (pc.type === 'frente') addHandle(mesh, pc, pc.handle === 'porta' ? m.puxPorta : m.puxGaveta);
         g.add(mesh);
       });
+      if (dimsOn) addDims(g, m);
       if (selected) {
         var bb = new THREE.Box3().setFromObject(g), sz = new THREE.Vector3(), ct = new THREE.Vector3();
         bb.getSize(sz); bb.getCenter(ct);
@@ -134,6 +191,7 @@
       placeGroup(g, m, info);
       scene.add(g); groups[m.id] = g;
     });
+    addGaps();
     var b = bounds();
     wall.scale.set((b.x + 500) * S, (b.y + 300) * S, 1);
     wall.position.set((b.x / 2) * S, ((b.y + 300) / 2) * S - 0.5, -0.02);
@@ -199,6 +257,7 @@
     cam.dist = size * 1.35 + 5;
     cam.tx = (b.x / 2) * S; cam.ty = b.y * S * 0.45; cam.tz = 3;
   }
+  V.setDims = function (on) { dimsOn = !!on; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
   V.setMove = function (on) { moveOn = !!on; };
   V.resetCamera = function () { userCam = false; cam.th = 0.42; cam.ph = 1.28; fit(); };
 

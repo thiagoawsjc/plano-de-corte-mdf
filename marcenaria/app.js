@@ -468,6 +468,12 @@
     onField(e, true);
   });
   $('#btnReset').addEventListener('click', function () { V.resetCamera(); });
+  $('#btnDims').addEventListener('click', function () {
+    var on = this.getAttribute('aria-pressed') !== 'true';
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.textContent = on ? 'Cotas: ligadas' : 'Cotas: desligadas';
+    V.setDims(on);
+  });
   $('#btnMove').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
