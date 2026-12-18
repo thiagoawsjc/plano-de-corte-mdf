@@ -326,7 +326,7 @@
     });
     rows.push(['Pé regulável', pes, 'un', cfg.pe]);
     rows.push(['Suporte de fixação de aéreo', sup, 'un', cfg.sup]);
-    var names = { confirmat: 'Parafuso confirmat 7 × 50', minifix: 'Minifix (parafuso e tambor)', cavilha: 'Cavilha 8 × 30', p13: 'Parafuso 3,5 × 13 (dobradiças)', p16: 'Parafuso 3,5 × 16 (corrediças)', p25: 'Parafuso ou grampo do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
+    var names = { confirmat: 'Parafuso de junção 7 × 50', minifix: 'Parafuso escondido (parafuso e tambor)', cavilha: 'Pino de madeira 8 × 30', p13: 'Parafuso 3,5 × 13 (dobradiças)', p16: 'Parafuso 3,5 × 16 (corrediças)', p25: 'Parafuso ou grampo do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
     Object.keys(names).forEach(function (k) {
       if (tot.fix[k] > 0) rows.push([names[k], tot.fix[k], 'un', fx[k]]);
     });

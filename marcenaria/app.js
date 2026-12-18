@@ -192,7 +192,7 @@
       '<h3>Portas, gavetas e prateleiras</h3><div class="grid">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>' +
       '<h3>Construção</h3><div class="grid">' +
       '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
-      '<label class="f">Fixação<select data-k="fixacao">' + opts([['confirmat', 'Confirmat'], ['minifix', 'Minifix e cavilha'], ['cavilha', 'Cavilha e cola']], m.fixacao) + '</select></label>' +
+      '<label class="f">Fixação<select data-k="fixacao">' + opts([['confirmat', 'Parafuso (aparece na lateral)'], ['minifix', 'Parafuso escondido (com tambor e pino)'], ['cavilha', 'Pino de madeira e cola']], m.fixacao) + '</select></label>' +
       '<label class="f">Base<select data-k="base">' + opts([['pes', 'Pés reguláveis'], ['rodape', 'Rodapé'], ['nenhum', 'Sem base']], m.base) + '</select></label>' +
       (m.base !== 'nenhum' ? numF('hb', 'Altura da base (mm)', m) : '') + '</div>' +
       '<p class="help">Laterais por fora: as laterais vão do chão ao topo e a base fica entre elas. Base e tampo por fora: a base e o tampo cobrem a largura toda e as laterais ficam entre eles.</p>' +
@@ -327,7 +327,7 @@
 
   /* ---------- tela Orçamento ---------- */
   var CFG_FIELDS = [['p15', 'Chapa MDF 15 mm (R$)'], ['p6', 'Chapa MDF 6 mm (R$)'], ['fita', 'Fita de borda (R$ por m)'], ['perdaFita', 'Perda da fita (%)'], ['dob', 'Dobradiça (R$)'], ['corr', 'Corrediça, par (R$)'], ['pe', 'Pé regulável (R$)'], ['sup', 'Suporte de aéreo (R$)'], ['kit', 'Cola e acabamentos por módulo (R$)'], ['hora', 'Hora de trabalho (R$)'], ['margem', 'Margem (%)'], ['chapaW', 'Chapa, comprimento (mm)'], ['chapaH', 'Chapa, largura (mm)'], ['kerf', 'Espessura do corte (mm)']];
-  var FIX_LABEL = { confirmat: 'Confirmat', minifix: 'Minifix', cavilha: 'Cavilha', p13: 'Parafuso 3,5 × 13', p16: 'Parafuso 3,5 × 16', p25: 'Parafuso do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
+  var FIX_LABEL = { confirmat: 'Parafuso de junção 7 × 50', minifix: 'Parafuso escondido (tambor)', cavilha: 'Pino de madeira 8 × 30', p13: 'Parafuso 3,5 × 13', p16: 'Parafuso 3,5 × 16', p25: 'Parafuso do fundo', pino: 'Pino de prateleira', bucha: 'Bucha e parafuso de parede' };
   function renderOrc() {
     var el = $('#s-orc'); if (!needProj('#s-orc')) return;
     derive(); var p = proj(), c = p.cfg, B = D.budget;
@@ -345,7 +345,7 @@
       '<p class="help">Fita calculada nas bordas visíveis: frentes nos quatro lados, e as demais peças na borda da frente.</p></div>' +
       '<div class="card"><h2>Prévia de parafusos e fixadores</h2><div class="tw"><table><thead><tr><th>Item</th><th class="n">Quantidade</th></tr></thead><tbody>' +
       Object.keys(FIX_LABEL).filter(function (k) { return B.fix[k] > 0; }).map(function (k) { return '<tr><td>' + FIX_LABEL[k] + '</td><td class="n">' + B.fix[k] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<p class="help">Estimativa pela construção e pela fixação de cada módulo: uma fixação a cada 250 mm de junção com confirmat ou minifix, e a cada 120 mm com cavilha. Confira antes de comprar.</p></div></div>' +
+      '<p class="help">Estimativa pela construção e pela fixação de cada módulo: uma fixação a cada 250 mm de junção com parafuso, e a cada 120 mm com pino de madeira. Confira antes de comprar.</p></div></div>' +
       '<div><div class="card"><h2>Preços e ajustes</h2><div class="grid">' + CFG_FIELDS.map(function (f) {
         return '<label class="f">' + f[1] + '<input type="number" inputmode="decimal" step="any" min="0" data-c="' + f[0] + '" value="' + c[f[0]] + '"></label>';
       }).join('') + '</div>' +
