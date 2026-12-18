@@ -167,10 +167,10 @@
     addLabel(g, mid, txt, def);
   }
   function addDims(g, m) {
-    var w = m.W * S, h = m.H * S, d = m.D * S, o = 1.0, own = snapAll || m.id === selId;
+    var w = m.W * S, h = m.H * S, d = MC.prof(m) * S, o = 1.0, own = snapAll || m.id === selId;
     if (own) dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm', { act: 'size', id: m.id, k: 'W' });
     if (own) dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
-    if (own) dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), m.D + ' mm', { act: 'size', id: m.id, k: 'D' });
+    if (own) dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), MC.prof(m) + ' mm', { act: 'size', id: m.id, k: MC.isCanto(m) ? 'W2' : 'D' });
     if (m.x > 5) dimLine(g, new THREE.Vector3(-w / 2 - m.x * S, h * 0.25, d / 2), new THREE.Vector3(-w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
     if (m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
     if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
@@ -180,7 +180,7 @@
     if (gapGroup) { scene.remove(gapGroup); gapGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); gapGroup = null; }
     if (!dimsOn || mods.length < 2) return;
     gapGroup = new THREE.Group();
-    function zf(m) { var i = infos[m.id]; return ((m.D + (i ? i.backExtra : 0)) * S) + 0.05; }
+    function zf(m) { var i = infos[m.id]; return ((MC.prof(m) + (i ? i.backExtra : 0)) * S) + 0.05; }
     mods.forEach(function (a) {
       var best = null, bestH = null;
       mods.forEach(function (b) {
@@ -221,8 +221,9 @@
       var info = infoMap[m.id]; if (!info) return;
       var g = new THREE.Group(); g.userData.mod = m.id;
       var selected = m.id === sel;
+      var dm = snapAll ? 'closed' : ((m.portasVer && m.portasVer !== 'geral') ? m.portasVer : doorsMode);
       info.pieces.forEach(function (pc) {
-        if (doorsMode === 'hidden' && pc.type === 'frente') return;
+        if (dm === 'hidden' && pc.type === 'frente') return;
         var geo = new THREE.BoxGeometry(pc.sx * S, pc.sy * S, pc.sz * S);
         if (pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento') scaleUV(geo, pc.sx, pc.sy, pc.sz, 1000);
         var mesh = new THREE.Mesh(geo, matFor(pc, m, selected));
@@ -230,11 +231,15 @@
         mesh.userData.mod = m.id;
         var ed = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x2b2118, transparent: true, opacity: 0.4 }));
         mesh.add(ed);
-        if (pc.type === 'frente') addHandle(mesh, pc, pc.handle === 'porta' ? m.puxPorta : m.puxGaveta);
-        if (doorsMode === 'open' && pc.type === 'frente' && pc.handle === 'porta') {
+        if (pc.type === 'frente') {
+          var pidh = pc.handle === 'porta' ? m.puxPorta : m.puxGaveta;
+          if (pc.face === 'x') { var hold = new THREE.Group(); hold.rotation.y = Math.PI / 2; addHandle(hold, { sx: pc.sz, sy: pc.sy, sz: pc.sx, handle: pc.handle, hs: pc.hs }, pidh); mesh.add(hold); }
+          else addHandle(mesh, pc, pidh);
+        }
+        if (dm === 'open' && pc.type === 'frente' && pc.handle === 'porta') {
           var hs = pc.hs || 1, pv = new THREE.Group();
-          pv.position.set(pc.x * S - hs * pc.sx * S / 2, pc.y * S, pc.z * S);
-          mesh.position.set(hs * pc.sx * S / 2, 0, 0);
+          if (pc.face === 'x') { pv.position.set(pc.x * S, pc.y * S, pc.z * S + pc.sz * S / 2); mesh.position.set(0, 0, -pc.sz * S / 2); }
+          else { pv.position.set(pc.x * S - hs * pc.sx * S / 2, pc.y * S, pc.z * S); mesh.position.set(hs * pc.sx * S / 2, 0, 0); }
           pv.rotation.y = -hs * 1.75; pv.add(mesh); g.add(pv);
         } else g.add(mesh);
       });
@@ -309,7 +314,7 @@
   };
 
   function placeGroup(g, m, info) {
-    g.position.set((m.x + m.W / 2) * S, m.y * S, (m.D / 2 + info.backExtra) * S);
+    g.position.set((m.x + m.W / 2) * S, m.y * S, (MC.prof(m) / 2 + info.backExtra) * S);
   }
   function fit() {
     var b = bounds(), size = Math.max(b.x, Math.min(b.y, 2600) * 1.4) * S;
@@ -381,7 +386,7 @@
   }
   function planeHit(e, m, info) {
     raycaster.setFromCamera(ndc(e), camera);
-    var zf = (m.D + info.backExtra) * S;
+    var zf = (MC.prof(m) + info.backExtra) * S;
     var pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), -zf), out = new THREE.Vector3();
     return raycaster.ray.intersectPlane(pl, out) ? out : null;
   }

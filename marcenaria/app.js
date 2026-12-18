@@ -6,7 +6,7 @@
   var selMod = null, D = null, screen = 'clientes', prevImg = '';
   var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300] };
+  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000] };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -89,7 +89,7 @@
       p.modulos.forEach(function (m) {
         if (m.x + m.W > p.amb.W + 1) D.warn.push(m.nome + ' passa da parede da direita.');
         if (m.y + m.H > p.amb.H + 1) D.warn.push(m.nome + ' passa do teto.');
-        if (m.D > p.amb.D) D.warn.push(m.nome + ' é mais fundo que o ambiente.');
+        if (MC.prof(m) > p.amb.D) D.warn.push(m.nome + ' é mais fundo que o ambiente.');
         p.amb.ab.forEach(function (ab) {
           if (m.x < ab.x + ab.w && ab.x < m.x + m.W && m.y < ab.y + ab.h && ab.y < m.y + m.H) D.warn.push(m.nome + ' cobre ' + (ab.tipo === 'porta' ? 'a porta' : 'a janela') + '.');
         });
@@ -155,7 +155,7 @@
   }
 
   /* ---------- tela Módulos ---------- */
-  var PRESET_ORDER = [['balcao', 'Balcão'], ['aereo', 'Aéreo'], ['alto', 'Armário alto'], ['guardaroupa', 'Guarda-roupa'], ['gaveteiro', 'Gaveteiro']];
+  var PRESET_ORDER = [['balcao', 'Balcão'], ['aereo', 'Aéreo'], ['alto', 'Armário alto'], ['guardaroupa', 'Guarda-roupa'], ['gaveteiro', 'Gaveteiro'], ['cantoBalcao', 'Balcão de canto'], ['cantoAereo', 'Aéreo de canto']];
   function renderModulos() {
     var p = proj();
     $('#noProj').hidden = !!p; $('#modWrap').hidden = !p;
@@ -195,7 +195,9 @@
       '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
       '<h3>Posição na parede</h3><div class="grid col1">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
       '<label class="ck"><input type="checkbox" data-k="lock"' + (m.lock ? ' checked' : '') + '> Travar a posição (cadeado)</label><p class="help">Travado, este módulo não se move: ao mudar uma cota entre dois módulos, só o que estiver sem cadeado se mexe.</p>' +
-      '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>' +
+      (MC.isCanto(m) ? '<h3>Canto</h3><div class="grid col1">' + numF('W2', 'Lado B: comprimento na parede ao lado (mm)', m) + '<label class="f">Lado em que o canto abre<select data-k="lado">' + opts([['esq', 'Canto na parede da esquerda'], ['dir', 'Canto na parede da direita']], m.lado) + '</select></label></div><p class="help">Largura é o comprimento do lado de frente; o Lado B vai para a frente, em L. Cada lado leva uma porta.</p><h3>Prateleiras</h3><div class="grid col1">' + numF('prateleiras', 'Prateleiras', m) + '</div>'
+        : '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>') +
+      '<label class="f">Portas deste módulo no 3D<select data-k="portasVer">' + opts([['geral', 'Seguir o botão geral (lá em cima)'], ['closed', 'Fechadas'], ['open', 'Abertas'], ['hidden', 'Ocultar portas e frentes']], m.portasVer || 'geral') + '</select></label>' +
       '<h3>Construção</h3><div class="grid">' +
       '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
       '<label class="f">Fixação<select data-k="fixacao">' + opts([['confirmat', 'Parafuso (aparece na lateral)'], ['minifix', 'Parafuso escondido (com tambor e pino)'], ['cavilha', 'Pino de madeira e cola']], m.fixacao) + '</select></label>' +

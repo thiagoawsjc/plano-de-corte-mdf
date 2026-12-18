@@ -46,6 +46,8 @@
     aereo: { nome: 'Aéreo', tipo: 'aereo', W: 800, H: 700, D: 330, portas: 2, gavetas: 0, prateleiras: 1, y: 1450, fundoTipo: 'embutido', base: 'nenhum', hb: 0 },
     alto: { nome: 'Armário alto', tipo: 'alto', W: 600, H: 2100, D: 550, portas: 2, gavetas: 0, prateleiras: 4, y: 0, fundoTipo: 'embutido', base: 'pes', hb: 100 },
     guardaroupa: { nome: 'Guarda-roupa', tipo: 'guardaroupa', W: 1000, H: 2400, D: 600, portas: 2, gavetas: 3, prateleiras: 3, y: 0, fundoTipo: 'embutido', base: 'rodape', hb: 100 },
+    cantoBalcao: { nome: 'Balcão de canto', tipo: 'cantoBalcao', W: 1000, W2: 1000, H: 850, D: 550, portas: 2, gavetas: 0, prateleiras: 1, y: 0, fundoTipo: 'sobreposto', base: 'pes', hb: 100 },
+    cantoAereo: { nome: 'Aéreo de canto', tipo: 'cantoAereo', W: 700, W2: 700, H: 700, D: 330, portas: 2, gavetas: 0, prateleiras: 1, y: 1450, fundoTipo: 'embutido', base: 'nenhum', hb: 0 },
     gaveteiro: { nome: 'Gaveteiro', tipo: 'gaveteiro', W: 450, H: 700, D: 550, portas: 0, gavetas: 4, prateleiras: 0, y: 0, fundoTipo: 'sobreposto', base: 'pes', hb: 100 }
   };
 
@@ -70,11 +72,14 @@
     empresa: '', validade: 7, obs: '', cortePdf: true
   };
 
+  MC.isCanto = function (m) { return m.tipo === 'cantoBalcao' || m.tipo === 'cantoAereo'; };
+  MC.isAereo = function (m) { return m.tipo === 'aereo' || m.tipo === 'cantoAereo'; };
+  MC.prof = function (m) { return MC.isCanto(m) ? m.W2 : m.D; };   // profundidade total ocupada na parede
   MC.novoModulo = function (tipo, n, x, id) {
     var p = MC.PRESETS[tipo];
     return {
       id: id, tipo: tipo, nome: p.nome + ' ' + n,
-      W: p.W, H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
+      W: p.W, W2: p.W2 || 0, lado: 'esq', H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
       x: x, y: p.y,
       acab: 'carvalho',
       construcao: 'laterais-fora',         // ou 'base-fora'
@@ -82,11 +87,10 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'auto', tampDir: 'auto',      // 'sem', 'auto', 'chapa', 'sarrafo'
-      fechTeto: (tipo === 'aereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
+      fechTeto: (tipo === 'aereo' || tipo === 'cantoAereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       lock: false,                         // posição travada (cadeado)
-      fechTeto: (tipo === 'aereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       tampTopo: 'auto', tampBase: 'sem',    // idem, para cima e para baixo
-      puxPorta: tipo === 'aereo' ? 'gola' : 'alca',
+      puxPorta: (tipo === 'aereo' || tipo === 'cantoAereo') ? 'gola' : 'alca',
       puxGaveta: 'alca'
     };
   };
@@ -127,7 +131,76 @@
 
   /* ---------- peças de um módulo ----------
      Coordenadas locais: x e z centrados no módulo, y a partir do chão do módulo. */
+  /* módulo de canto em L: um braço ao longo da parede do fundo (largura W) e outro ao longo da parede lateral (comprimento W2) */
+  function buildCorner(m, walls) {
+    var W = m.W, P = m.W2, H = m.H, D = Math.min(m.D, Math.min(W, P) - 100), out = [], joints = [];
+    var sg = m.lado === 'dir' ? -1 : 1;
+    var hb0 = m.base === 'nenhum' ? 0 : Math.max(0, Math.min(m.hb || 0, H - 200));
+    var hb = hb0, Hc = H - hb;
+    var emb = m.fundo && m.fundoTipo === 'embutido', sob = m.fundo && m.fundoTipo !== 'embutido';
+    var backExtra = sob ? FUNDO : 0;
+    var zb = -P / 2, xl = -W / 2;
+    function add(name, type, cw, ch, sx, sy, sz, x, y, z, handle, hs) {
+      var pc = {
+        nome: name, full: m.nome + ' · ' + name, type: type, mat: type === 'fundo' ? '6' : (type === 'ferragem' ? 'ferr' : '15'),
+        modId: m.id, cw: Math.round(cw), ch: Math.round(ch), sx: sx, sy: sy, sz: sz, x: sg * x, y: y, z: z,
+        handle: handle || null, hs: (hs || 1) * sg,
+        fita: type === 'frente' ? 2 * (cw + ch) : (type === 'fundo' || type === 'ferragem' ? 0 : Math.max(cw, ch))
+      };
+      out.push(pc); return pc;
+    }
+    var yMid = hb + Hc / 2, inY0 = hb + T, inH = Hc - 2 * T;
+    // laterais (por fora, do chão ao topo)
+    add('Lateral da parede', 'carcaca', P, Hc, T, Hc, P, xl + T / 2, yMid, 0);
+    add('Lateral do braço de fundo', 'carcaca', D, Hc, T, Hc, D, W / 2 - T / 2, yMid, zb + D / 2);
+    add('Lateral da ponta', 'carcaca', D - T, Hc, D - T, Hc, T, xl + (D + T) / 2, yMid, P / 2 - T / 2);
+    joints.push(P, D, D);
+    // base e tampo em L (duas peças cada)
+    var aW = W - 2 * T, bL = P - D - T, bW = D - T;
+    ['Base', 'Tampo'].forEach(function (nm, i) {
+      var y = i === 0 ? hb + T / 2 : hb + Hc - T / 2;
+      add(nm + ' (braço de fundo)', 'carcaca', aW, D, aW, T, D, 0, y, zb + D / 2);
+      add(nm + ' (braço lateral)', 'carcaca', bW, bL, bW, T, bL, xl + T + bW / 2, y, zb + D + bL / 2);
+      joints.push(P, D, D);
+    });
+    // fundo
+    if (m.fundo) {
+      if (emb) add('Fundo (embutido)', 'fundo', W - 2 * T + 16, inH + 16, W - 2 * T, inH, FUNDO, 0, yMid, zb + 20);
+      else add('Fundo (sobreposto)', 'fundo', W, Hc, W, Hc, FUNDO, 0, yMid, zb - FUNDO / 2);
+    }
+    // prateleiras em L
+    for (var s = 0; s < m.prateleiras; s++) {
+      var ys = inY0 + (s + 1) * inH / (m.prateleiras + 1), s0 = emb ? 25 : 0, sd = D - 20 - s0;
+      add('Prateleira ' + (s + 1) + ' (braço de fundo)', 'prateleira', aW, sd, aW, T, sd, 0, ys, zb + s0 + sd / 2);
+      add('Prateleira ' + (s + 1) + ' (braço lateral)', 'prateleira', D - T - 20, bL, D - T - 20, T, bL, xl + T + (D - T - 20) / 2, ys, zb + D - 20 + bL / 2);
+    }
+    // portas: uma em cada braço, nas faces voltadas para o ambiente
+    var dA = W - D - 3, zA = zb + D + T / 2 + 1;
+    add('Porta do braço de fundo', 'frente', dA, Hc - 3, dA, Hc - 3, T, xl + D + (W - D) / 2, yMid, zA, 'porta', -1);
+    var zB0 = zb + D + T + 2, dB = P - D - T - 2 - 3, xB = xl + D + T / 2 + 1;
+    var pb = add('Porta do braço lateral', 'frente', dB, Hc - 3, T, Hc - 3, dB, xB, yMid, zB0 + dB / 2 + 1.5, 'porta', 1);
+    pb.face = 'x'; pb.cw = Math.round(dB); pb.ch = Math.round(Hc - 3); pb.x = sg * xB; pb.hs = sg;
+    // fechamento até o teto
+    var fechH = 0, vao = (walls.teto || 0) - (m.y + H);
+    if (m.fechTeto === 'auto' && vao > 5) {
+      fechH = Math.round(vao);
+      var fa = add('Fechamento até o teto (braço de fundo)', 'fechamento', dA, fechH, dA, fechH, T, xl + D + (W - D) / 2, H + fechH / 2, zA); fa.fita = dA;
+      var fb = add('Fechamento até o teto (braço lateral)', 'fechamento', dB, fechH, T, fechH, dB, xB, H + fechH / 2, zB0 + dB / 2 + 1.5); fb.fita = dB;
+      fb.x = sg * xB;
+    }
+    // pés
+    var pes = 0;
+    if (m.base === 'pes' && hb0 > 0) {
+      [[xl + 60, zb + 60], [W / 2 - 60, zb + 60], [W / 2 - 60, zb + D - 60], [xl + D - 60, zb + D + 40], [xl + 60, P / 2 - 60]].forEach(function (c) {
+        add('Pé regulável', 'ferragem', 0, 0, 40, hb0, 40, c[0], hb0 / 2, c[1]); pes++;
+      });
+    } else if (m.base === 'rodape' && hb0 > 0) {
+      add('Rodapé (braço de fundo)', 'carcaca', W - 2 * T, hb0, W - 2 * T, hb0, T, 0, hb0 / 2, zb + D - 60);
+    }
+    return { pieces: out, Wc: W, dx: 0, hb: hb0, Hc: Hc, backExtra: backExtra, tE: null, tD: null, tT: null, tB: null, fechH: fechH, joints: joints, drawerJoints: [], pes: pes };
+  }
   MC.buildPieces = function (m, all, walls) {
+    if (MC.isCanto(m)) return buildCorner(m, walls);
     var W = m.W, H = m.H, D = m.D, out = [];
     var tp = MC.tampInfo(m, all, walls), tE = tp.esq, tD = tp.dir, tT = tp.topo, tB = tp.base;
     var Wc = W - (tE ? T : 0) - (tD ? T : 0);
@@ -332,7 +405,7 @@
       }
     });
     c.p16 += m.gavetas * 8;
-    if (m.tipo === 'aereo') c.bucha += 4;
+    if (MC.isAereo(m)) c.bucha += 4;
     return c;
   };
   MC.dobradicas = function (info) {
@@ -388,7 +461,7 @@
       Object.keys(f).forEach(function (k) { tot.fix[k] += f[k]; });
       tot.fita += fita / 1000;
       dob += MC.dobradicas(info); corr += m.gavetas; pes += info.pes;
-      if (m.tipo === 'aereo') sup += 2;
+      if (MC.isAereo(m)) sup += 2;
       hours += 4 + 1.2 * m.gavetas + 0.7 * m.portas + 0.2 * m.prateleiras + m.W / 1000 + 1.5;
       perMod.push({ id: m.id, nome: m.nome, fita: fita / 1000, fix: f });
     });

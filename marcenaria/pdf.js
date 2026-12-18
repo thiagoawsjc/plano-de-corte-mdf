@@ -63,7 +63,7 @@
       if (m.prateleiras) det.push(m.prateleiras + ' prat.');
       det.push(MC.finish(m.acab).nome);
       doc.text(clean(m.nome), M, y);
-      doc.text(m.W + ' × ' + m.H + ' × ' + m.D, M + 52, y);
+      doc.text(m.W + ' × ' + m.H + ' × ' + MC.prof(m), M + 52, y);
       var t = doc.splitTextToSize(clean(det.join(', ')), PW - M - (M + 108));
       doc.text(t, M + 108, y); y += Math.max(5.5, t.length * 4.6);
     });
