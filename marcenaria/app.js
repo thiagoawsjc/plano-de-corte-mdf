@@ -328,6 +328,7 @@
     function nf(k, label) { return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + ALIM[k][0] + '" max="' + ALIM[k][1] + '" data-a="' + k + '" value="' + a[k] + '"></label>'; }
     var h = '<summary>Ambiente: piso, paredes, janelas e portas</summary><div class="ambin">' +
       '<div class="grid col1"><label class="f">Altura padrão do chão, em mm (pés ou rodapé de todos os móveis)<input type="number" inputmode="numeric" step="1" min="0" max="300" data-a="alturaBase" value="' + p.alturaBase + '"></label></div>' +
+      '<h4 style="margin:12px 0 4px">Puxador de todo o projeto</h4><div class="grid"><label class="f">Portas<select id="puxAllP">' + MC.PUXADORES.map(function (pu) { return '<option value="' + pu.id + '">' + esc(pu.nome) + '</option>'; }).join('') + '</select></label><label class="f">Gavetas<select id="puxAllG">' + MC.PUXADORES.map(function (pu) { return '<option value="' + pu.id + '">' + esc(pu.nome) + '</option>'; }).join('') + '</select></label></div><div class="bar"><button class="btn sec sm" data-act="pux-all">Aplicar a todos os módulos</button></div><p class="help">Troca o puxador de todas as portas e gavetas de uma vez. Depois você ainda pode mudar um módulo só.</p>' +
       '<label class="ck"><input type="checkbox" data-a="on"' + (a.on ? ' checked' : '') + '> Mostrar o ambiente (paredes e piso)</label>';
     if (a.on) {
       h += '<div class="grid col1" style="margin-top:10px">' + nf('W', 'Largura da parede do fundo (mm)') + nf('D', 'Profundidade do ambiente (mm)') + nf('H', 'Pé-direito (mm)') + '</div>' +
@@ -523,6 +524,7 @@
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
     else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
     else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
+    else if (a === 'pux-all') { p = proj(); var vp = $('#puxAllP').value, vg = $('#puxAllG').value; p.modulos.forEach(function (mm) { mm.puxPorta = vp; mm.puxGaveta = vg; }); touchP(); after(true); toast('Puxador aplicado em todos os módulos'); }
     else if (a === 'pux') { m = curMod(); if (m) { m[b.getAttribute('data-k')] = id; after(true); } }
     else if (a === 'fix-del') { p = proj(); p.cfg.fixOff[id] = true; touchP(); save(); renderOrc(); }
     else if (a === 'fix-add') { p = proj(); var sel = $('#fixAddSel'); if (sel) { delete p.cfg.fixOff[sel.value]; touchP(); save(); renderOrc(); } }
