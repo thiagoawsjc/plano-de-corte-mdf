@@ -81,9 +81,9 @@
       fixacao: 'confirmat',                // ou 'minifix', 'cavilha'
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
-      tampEsq: 'sem', tampDir: 'sem',      // 'sem', 'auto', 'chapa', 'sarrafo'
+      tampEsq: 'auto', tampDir: 'auto',      // 'sem', 'auto', 'chapa', 'sarrafo'
       lock: false,                         // posição travada (cadeado)
-      tampTopo: 'sem', tampBase: 'sem',    // idem, para cima e para baixo
+      tampTopo: 'auto', tampBase: 'sem',    // idem, para cima e para baixo
       puxPorta: tipo === 'aereo' ? 'gola' : 'alca',
       puxGaveta: 'alca'
     };
@@ -93,7 +93,7 @@
   function resolveTamp(mode, m, side, all, walls) {
     if (!mode || mode === 'sem') return null;
     if (mode === 'chapa' || mode === 'sarrafo') return mode;
-    var wall = side === 'esq' ? (walls.esq && m.x <= 20) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 20);
+    var wall = side === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
     var nb = all.some(function (o) {
       if (o.id === m.id) return false;
       var yOver = o.y < m.y + m.H && o.y + o.H > m.y;
@@ -108,6 +108,7 @@
     if (mode === 'chapa' || mode === 'sarrafo') return mode;
     var xOver = function (o) { return o.x < m.x + m.W - 20 && o.x + o.W > m.x + 20; };
     var cover;
+    if (side === 'topo') return 'sarrafo';   // em cima só vai sarrafo (fica junto ao teto ou fora da vista)
     if (side === 'topo') {
       cover = (walls.teto > 0 && Math.abs(m.y + m.H - walls.teto) <= 20) ||
         all.some(function (o) { return o.id !== m.id && xOver(o) && Math.abs(o.y - (m.y + m.H)) <= 20; });
