@@ -191,6 +191,7 @@
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
       '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
       '<h3>Posição na parede</h3><div class="grid col1">' + numF('x', 'Distância da parede esquerda (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
+      '<label class="ck"><input type="checkbox" data-k="lock"' + (m.lock ? ' checked' : '') + '> Travar a posição (cadeado)</label><p class="help">Travado, este módulo não se move: ao mudar uma cota entre dois módulos, só o que estiver sem cadeado se mexe.</p>' +
       '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>' +
       '<h3>Construção</h3><div class="grid">' +
       '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
@@ -255,6 +256,30 @@
     touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt();
     if (rerenderForm) renderForm();
   }
+  function byId(id) { var p = proj(); return p ? p.modulos.filter(function (m) { return m.id === id; })[0] : null; }
+  function dimEdit(def, v) {
+    var p = proj(); if (!p || isNaN(v)) { refresh3D(); return; }
+    v = Math.round(v);
+    if (def.act === 'size') {
+      var m = byId(def.id); if (!m) return;
+      var l = LIM[def.k]; m[def.k] = Math.max(l[0], Math.min(l[1], v)); after(true); return;
+    }
+    if (def.act === 'pos') {
+      var m2 = byId(def.id); if (!m2) return;
+      if (m2.lock) { toast('Módulo travado: destrave o cadeado para mexer na posição'); refresh3D(); return; }
+      var l2 = LIM[def.k]; m2[def.k] = Math.max(l2[0], Math.min(l2[1], v)); after(true); return;
+    }
+    if (def.act === 'gap') {
+      var a = byId(def.a), b = byId(def.b); if (!a || !b) return;
+      var ax = def.axis, sz = ax === 'x' ? a.W : a.H, g = Math.max(0, v);
+      if (a.lock && b.lock) { toast('Os dois módulos estão travados: destrave um deles'); refresh3D(); return; }
+      var mover = b.lock ? a : b, nv = mover === b ? a[ax] + sz + g : b[ax] - g - sz;
+      var lm = LIM[ax];
+      if (nv < lm[0] || nv > lm[1]) { toast('Essa medida não cabe: o módulo sairia do limite'); refresh3D(); return; }
+      mover[ax] = Math.round(nv); after(true); return;
+    }
+  }
+  function lockMod(id) { var m = byId(id); if (!m) return; m.lock = !m.lock; after(true); }
   function selectMod(id) { selMod = id; refresh3D(); renderChips(); renderForm(); }
   function setField(m, k, raw, isChange) {
     var el = $('#modForm [data-k="' + k + '"]');
@@ -523,6 +548,8 @@
   load();
   V.init($('#stage'), {
     select: function (id) { selectMod(id); },
+    dim: dimEdit,
+    lock: lockMod,
     move: function (id, x, y, fin) {
       var xi = $('#modForm [data-k="x"]'), yi = $('#modForm [data-k="y"]');
       if (id === selMod) { if (xi) xi.value = x; if (yi) yi.value = y; }

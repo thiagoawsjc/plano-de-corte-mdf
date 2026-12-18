@@ -69,6 +69,7 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'sem', tampDir: 'sem',      // 'sem', 'auto', 'chapa', 'sarrafo'
+      lock: false,                         // posição travada (cadeado)
       tampTopo: 'sem', tampBase: 'sem',    // idem, para cima e para baixo
       puxPorta: tipo === 'aereo' ? 'gola' : 'alca',
       puxGaveta: 'alca'

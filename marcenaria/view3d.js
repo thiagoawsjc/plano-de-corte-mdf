@@ -104,23 +104,76 @@
     sp.scale.set(2.6, 0.65, 1); sp.renderOrder = 998; sp.raycast = function () {};
     return sp;
   }
-  function dimLine(g, a, b, txt) {
+  var labels = [], dimSprites = [], labelLayer = null;
+  function clearLabels() {
+    labels.forEach(function (l) { if (l.dom && l.dom.parentNode) l.dom.parentNode.removeChild(l.dom); });
+    labels = []; dimSprites = [];
+  }
+  function addLabel(parent, pos, text, def, cls) {
+    if (!labelLayer) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'cota' + (cls ? ' ' + cls : '');
+    b.textContent = text; b.title = def.act === 'lock' ? 'Travar ou liberar a posição deste módulo' : 'Toque para digitar a medida';
+    ['pointerdown', 'pointerup', 'pointermove', 'wheel', 'mousedown', 'contextmenu'].forEach(function (ev) { b.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (def.act === 'lock') { if (cb.lock) cb.lock(def.id); return; }
+      editLabel(b, text, def);
+    });
+    labelLayer.appendChild(b);
+    labels.push({ parent: parent, pos: pos, dom: b });
+  }
+  function editLabel(b, text, def) {
+    var inp = document.createElement('input'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.className = 'cota-in';
+    inp.value = parseFloat(text); inp.step = 1;
+    var done = false;
+    function end(ok) {
+      if (done) return; done = true;
+      var v = parseFloat(inp.value);
+      if (inp.parentNode) { b.style.display = ''; inp.parentNode.removeChild(inp); }
+      if (ok && !isNaN(v) && cb.dim) cb.dim(def, v);
+    }
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); });
+    inp.addEventListener('blur', function () { end(false); });
+    ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'click'].forEach(function (ev) { inp.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+    b.style.display = 'none'; b.parentNode.insertBefore(inp, b);
+    inp.style.left = b.style.left; inp.style.top = b.style.top;
+    inp.focus(); inp.select();
+    inp._lab = b; editing = inp;
+  }
+  var editing = null;
+  function updateLabels() {
+    if (!labels.length || !el) return;
+    var w = el.clientWidth, h = el.clientHeight, v = new THREE.Vector3();
+    labels.forEach(function (l) {
+      v.copy(l.pos); l.parent.localToWorld(v); v.project(camera);
+      var vis = v.z > -1 && v.z < 1;
+      var x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+      l.dom.style.display = vis ? '' : 'none';
+      l.dom.style.left = x + 'px'; l.dom.style.top = y + 'px';
+    });
+    if (editing && editing.parentNode) { var lb = editing._lab; editing.style.left = lb.style.left; editing.style.top = lb.style.top; }
+  }
+  function dimLine(g, a, b, txt, def) {
     var pts = [a, b], ax = new THREE.Vector3().subVectors(b, a).normalize();
     var perp = Math.abs(ax.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     [a, b].forEach(function (p) { pts.push(p.clone().addScaledVector(perp, -0.12), p.clone().addScaledVector(perp, 0.12)); });
     var geo = new THREE.BufferGeometry().setFromPoints(pts);
     var ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x1b6b8a, depthTest: false, transparent: true }));
     ln.renderOrder = 997; ln.raycast = function () {};
-    // segmentos: a-b, depois os dois traços de cada ponta
-    var idx = [0, 1, 2, 3, 4, 5]; geo.setIndex(idx);
+    geo.setIndex([0, 1, 2, 3, 4, 5]);
     g.add(ln);
-    var sp = txtSprite(txt); sp.position.copy(a).add(b).multiplyScalar(0.5); g.add(sp);
+    var mid = new THREE.Vector3().copy(a).add(b).multiplyScalar(0.5);
+    var sp = txtSprite(txt); sp.position.copy(mid); sp.visible = false; g.add(sp); dimSprites.push(sp);
+    addLabel(g, mid, txt, def);
   }
   function addDims(g, m) {
     var w = m.W * S, h = m.H * S, d = m.D * S, o = 1.0;
-    dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm');
-    dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm');
-    dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), m.D + ' mm');
+    dimLine(g, new THREE.Vector3(-w / 2, h + o, d / 2), new THREE.Vector3(w / 2, h + o, d / 2), m.W + ' mm', { act: 'size', id: m.id, k: 'W' });
+    dimLine(g, new THREE.Vector3(-w / 2 - o, 0, d / 2), new THREE.Vector3(-w / 2 - o, h, d / 2), m.H + ' mm', { act: 'size', id: m.id, k: 'H' });
+    dimLine(g, new THREE.Vector3(w / 2 + o, h, -d / 2), new THREE.Vector3(w / 2 + o, h, d / 2), m.D + ' mm', { act: 'size', id: m.id, k: 'D' });
+    if (m.x > 5) dimLine(g, new THREE.Vector3(-w / 2 - m.x * S, h * 0.25, d / 2), new THREE.Vector3(-w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
+    if (m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
+    addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
   }
   var gapGroup = null;
   function addGaps() {
@@ -143,8 +196,8 @@
           if (gh > 5 && gh < 3000 && (!bestH || gh < bestH.g)) bestH = { g: gh, b: b, y: (oy0 + oy1) / 2 };
         }
       });
-      if (best) { var z = Math.max(zf(a), zf(best.b)); dimLine(gapGroup, new THREE.Vector3(best.x * S, (a.y + a.H) * S, z), new THREE.Vector3(best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm'); }
-      if (bestH) { var z2 = Math.max(zf(a), zf(bestH.b)); dimLine(gapGroup, new THREE.Vector3((a.x + a.W) * S, bestH.y * S, z2), new THREE.Vector3(bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm'); }
+      if (best) { var z = Math.max(zf(a), zf(best.b)); dimLine(gapGroup, new THREE.Vector3(best.x * S, (a.y + a.H) * S, z), new THREE.Vector3(best.x * S, best.b.y * S, z), Math.round(best.g) + ' mm', { act: 'gap', axis: 'y', a: a.id, b: best.b.id }); }
+      if (bestH) { var z2 = Math.max(zf(a), zf(bestH.b)); dimLine(gapGroup, new THREE.Vector3((a.x + a.W) * S, bestH.y * S, z2), new THREE.Vector3(bestH.b.x * S, bestH.y * S, z2), Math.round(bestH.g) + ' mm', { act: 'gap', axis: 'x', a: a.id, b: bestH.b.id }); }
     });
     scene.add(gapGroup);
   }
@@ -163,7 +216,7 @@
   V.update = function (modules, infoMap, sel, parede) {
     if (!ok) return;
     mods = modules; infos = infoMap; selId = sel; paredeDir = parede || 0;
-    clearGroups();
+    clearGroups(); clearLabels();
     modules.forEach(function (m) {
       var info = infoMap[m.id]; if (!info) return;
       var g = new THREE.Group(); g.userData.mod = m.id;
@@ -273,7 +326,7 @@
     var w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
-  function loop() { place(); renderer.render(scene, camera); requestAnimationFrame(loop); }
+  function loop() { place(); renderer.render(scene, camera); updateLabels(); requestAnimationFrame(loop); }
 
   /* ---------- toque e mouse ---------- */
   function ndc(e) {
@@ -332,7 +385,7 @@
     if (ids.length > 2) return;
     if (e.button === 2 || e.button === 1 || e.shiftKey || panMode) { gesture = { type: 'pan' }; e.preventDefault(); return; }
     var hit = pick(e);
-    if (moveOn && hit && hit === selId) {
+    if (moveOn && hit && hit === selId && !(modById(hit) || {}).lock) {
       var m = modById(hit), info = infos[hit], p0 = planeHit(e, m, info);
       if (p0) { gesture = { type: 'move', id: hit, p0: p0, x0: m.x, y0: m.y, last: null }; return; }
     }
@@ -383,7 +436,7 @@
     var cw = el.clientWidth, chh = el.clientHeight, pr = renderer.getPixelRatio();
     try {
       cam.th = 0.5; cam.ph = 1.3; fit(); cam.dist *= 1.05;
-      grid.visible = false;
+      grid.visible = false; dimSprites.forEach(function (sp) { sp.visible = dimsOn; });
       renderer.setPixelRatio(1); renderer.setSize(w, h, false);
       renderer.setClearColor(0xffffff, 1);
       camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -391,7 +444,7 @@
       return renderer.domElement.toDataURL('image/jpeg', 0.92);
     } catch (e) { return ''; }
     finally {
-      grid.visible = !room; renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(pr);
+      grid.visible = !room; dimSprites.forEach(function (sp) { sp.visible = false; }); renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(pr);
       if (cw && chh) { renderer.setSize(cw, chh, false); camera.aspect = cw / chh; camera.updateProjectionMatrix(); }
       cam.th = save.th; cam.ph = save.ph; cam.dist = save.dist; cam.tx = save.tx; cam.ty = save.ty; cam.tz = save.tz; userCam = save.u;
     }
@@ -405,6 +458,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
     el.insertBefore(renderer.domElement, el.firstChild);
+    labelLayer = el;
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(34, 1, 0.1, 400);
     raycaster = new THREE.Raycaster();
