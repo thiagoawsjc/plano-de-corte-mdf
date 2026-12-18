@@ -331,14 +331,16 @@
       if (mode === 'chapa') {
         var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', dz, hh, T, hh, dz, xo, yc, zc);
         p.fita = hh + dz;
+        if (nT === 2) p.v = { sx: 2 * T, sy: hh, sz: dz, x: side * (W / 2 - T), y: yc, z: zc };   // no 3D: uma peça só de 30 mm
         if (nT === 2) [1, -1].forEach(function (fz) {
           var s = add('Tamponamento ' + nm + ' (sarrafo ' + (fz > 0 ? 'da frente' : 'de trás') + ', engrossado)', 'tampon', LG, hh, T, hh, LG, side * (W / 2 - T - T / 2), yc, fz > 0 ? D / 2 + sob2 - LG / 2 : -D / 2 + LG / 2);
-          s.fita = fz > 0 ? hh : 0;
+          s.fita = fz > 0 ? hh : 0; s.hide3d = true;
         });
       } else {
         for (var k = 0; k < nT; k++) {
           var q = add('Tamponamento ' + nm + ' (sarrafo' + (nT === 2 ? ', camada ' + (k + 1) : '') + ')', 'tampon', LG, hh, T, hh, LG, side * (W / 2 - T / 2 - k * T), yc, D / 2 + sob2 - LG / 2);
           q.fita = k === 0 ? 2 * hh : 0;
+          if (nT === 2) { if (k === 0) q.v = { sx: 2 * T, sy: hh, sz: LG, x: side * (W / 2 - T), y: yc, z: D / 2 + sob2 - LG / 2 }; else q.hide3d = true; }
         }
       }
     }
@@ -353,14 +355,16 @@
       if (mode === 'chapa') {
         var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', ww, dz, ww, T, dz, xc, yo, zc);
         p.fita = ww;
+        if (nT === 2) p.v = { sx: ww, sy: 2 * T, sz: dz, x: xc, y: topo ? H - T : hb0 + T, z: zc };
         if (nT === 2) [1, -1].forEach(function (fz) {
           var s = add('Tamponamento ' + nm + ' (sarrafo ' + (fz > 0 ? 'da frente' : 'de trás') + ', engrossado)', 'tampon', ww, LG, ww, T, LG, xc, yi, fz > 0 ? D / 2 + sob2 - LG / 2 : -D / 2 + LG / 2);
-          s.fita = fz > 0 ? ww : 0;
+          s.fita = fz > 0 ? ww : 0; s.hide3d = true;
         });
       } else {
         for (var k = 0; k < nT; k++) {
           var q = add('Tamponamento ' + nm + ' (sarrafo' + (nT === 2 ? ', camada ' + (k + 1) : '') + ')', 'tampon', ww, LG, ww, T, LG, xc, topo ? H - T / 2 - k * T : hb0 + T / 2 + k * T, D / 2 + sob2 - LG / 2);
           q.fita = k === 0 ? ww : 0;
+          if (nT === 2) { if (k === 0) q.v = { sx: ww, sy: 2 * T, sz: LG, x: xc, y: topo ? H - T : hb0 + T, z: D / 2 + sob2 - LG / 2 }; else q.hide3d = true; }
         }
       }
     }

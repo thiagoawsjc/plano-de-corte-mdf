@@ -247,10 +247,12 @@
       var dm = snapAll ? 'closed' : ((m.portasVer && m.portasVer !== 'geral') ? m.portasVer : doorsMode);
       info.pieces.forEach(function (pc) {
         if (dm === 'hidden' && pc.type === 'frente') return;
-        var geo = new THREE.BoxGeometry(pc.sx * S, pc.sy * S, pc.sz * S);
-        if (pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento') scaleUV(geo, pc.sx, pc.sy, pc.sz, 1000);
+        if (pc.hide3d) return;   // camada colada de um tamponamento engrossado: no 3D ele aparece como uma peça só
+        var vz = pc.v || pc;
+        var geo = new THREE.BoxGeometry(vz.sx * S, vz.sy * S, vz.sz * S);
+        if (pc.type === 'frente' || pc.type === 'tampon' || pc.type === 'fechamento') scaleUV(geo, vz.sx, vz.sy, vz.sz, 1000);
         var mesh = new THREE.Mesh(geo, matFor(pc, m, selected));
-        mesh.position.set(pc.x * S, pc.y * S, pc.z * S);
+        mesh.position.set(vz.x * S, vz.y * S, vz.z * S);
         mesh.userData.mod = m.id;
         var ed = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x2b2118, transparent: true, opacity: 0.4 }));
         mesh.add(ed);
