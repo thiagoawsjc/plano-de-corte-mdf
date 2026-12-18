@@ -185,6 +185,9 @@
     var sd = parOf(m) === 'esq' ? -1 : 1;   // na parede esquerda o fundo do ambiente fica à direita do módulo
     if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-sd * (w / 2 + m.x * S), h * 0.25, d / 2), new THREE.Vector3(-sd * w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
     if (dist && m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
+    var nr = mods.some(function (q) { return q.id !== m.id && sameWall(q, m) && q.x >= m.x + m.W - 20 && q.y < m.y + m.H && q.y + q.H > m.y; });
+    var wl = room ? (parOf(m) === 'fundo' ? room.W : room.D) : 0;
+    if (dist && room && !nr && wl - (m.x + m.W) > -1) dimLine(g, new THREE.Vector3(sd * w / 2, h * 0.4, d / 2), new THREE.Vector3(sd * (w / 2 + (wl - m.x - m.W) * S), h * 0.4, d / 2), Math.round(wl - m.x - m.W) + ' mm', { act: 'wallR', id: m.id });
     if (dist && room && room.H - (m.y + m.H) > -1) dimLine(g, new THREE.Vector3(w / 4, h, d / 2), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, d / 2), Math.round(room.H - m.y - m.H) + ' mm', { act: 'ceil', id: m.id });
     if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
   }
@@ -453,7 +456,7 @@
     if (ids.length > 2) return;
     var hit = pick(e), mouse = e.pointerType === 'mouse';
     if (mouse && (e.button === 1 || e.button === 2 || e.shiftKey)) { gesture = { type: 'orbit', hit: null, noSel: true }; e.preventDefault(); return; }
-    if (moveOn && hit && hit === selId && !(modById(hit) || {}).lock && !(cb.frozen && cb.frozen(hit))) {
+    if (moveOn && hit && hit === selId && !(modById(hit) || {}).lock) {
       var m = modById(hit), info = infos[hit], p0 = planeHit(e, m, info);
       if (p0) { gesture = { type: 'move', id: hit, p0: p0, x0: m.x, y0: m.y, last: null }; return; }
     }
@@ -483,6 +486,8 @@
       var m = modById(gesture.id), info = infos[gesture.id], p1 = planeHit(e, m, info);
       if (!p1) return;
       var nx = gesture.x0 + (p1.u - gesture.p0.u) / S, ny = gesture.y0 + (p1.y - gesture.p0.y) / S;
+      var fa = cb.frozen ? cb.frozen(gesture.id) : { x: false, y: false };
+      if (fa.x) nx = gesture.x0; if (fa.y) ny = gesture.y0;
       var adx = Math.abs(nx - gesture.x0), ady = Math.abs(ny - gesture.y0);
       if (ady < adx * 0.3) ny = gesture.y0; else if (adx < ady * 0.3) nx = gesture.x0;
       var s = snap(m, nx, ny);
