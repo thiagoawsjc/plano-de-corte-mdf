@@ -125,6 +125,13 @@
     }
     return cover ? 'sarrafo' : 'chapa';
   }
+  /* chave de uma cota de distância (para o cadeado de cada cota) */
+  MC.cotaKey = function (d) {
+    if (!d) return null;
+    if (d.act === 'pos') return 'p:' + d.id + ':' + d.k;
+    if (d.act === 'gap') return 'g:' + [d.a, d.b].sort().join('|') + ':' + d.axis;
+    return null;
+  };
   MC.tampInfo = function (m, all, walls) {
     return { esq: resolveTamp(m.tampEsq, m, 'esq', all, walls), dir: resolveTamp(m.tampDir, m, 'dir', all, walls),
       topo: resolveTampV(m.tampTopo, m, 'topo', all, walls), base: resolveTampV(m.tampBase, m, 'base', all, walls) };

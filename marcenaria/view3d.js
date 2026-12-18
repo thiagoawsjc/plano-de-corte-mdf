@@ -118,8 +118,16 @@
       e.stopPropagation();
       if (def.act === 'none') return;
       if (def.act === 'lock') { if (cb.lock) cb.lock(def.id); return; }
+      if (MC.cotaKey(def) && cb.cotaLocked && cb.cotaLocked(MC.cotaKey(def))) { if (cb.dim) cb.dim(def, parseFloat(text)); return; }
       editLabel(b, text, def);
     });
+    var ck = MC.cotaKey(def);
+    if (ck) {
+      var lk = cb.cotaLocked && cb.cotaLocked(ck), sp2 = document.createElement('span');
+      sp2.className = 'cl'; sp2.textContent = lk ? '🔒' : '🔓'; sp2.title = lk ? 'Cota travada: toque para soltar' : 'Toque para travar esta cota';
+      b.appendChild(sp2); if (lk) b.classList.add('cl-on');
+      b.addEventListener('click', function (e) { if (e.target === sp2) { e.stopImmediatePropagation(); if (cb.cotaLock) cb.cotaLock(ck); } }, true);
+    }
     labelLayer.appendChild(b);
     labels.push({ parent: parent, pos: pos, dom: b });
   }
@@ -414,7 +422,7 @@
     if (ids.length > 2) return;
     var hit = pick(e), mouse = e.pointerType === 'mouse';
     if (mouse && (e.button === 1 || e.button === 2 || e.shiftKey)) { gesture = { type: 'orbit', hit: null, noSel: true }; e.preventDefault(); return; }
-    if (moveOn && hit && hit === selId && !(modById(hit) || {}).lock) {
+    if (moveOn && hit && hit === selId && !(modById(hit) || {}).lock && !(cb.frozen && cb.frozen(hit))) {
       var m = modById(hit), info = infos[hit], p0 = planeHit(e, m, info);
       if (p0) { gesture = { type: 'move', id: hit, p0: p0, x0: m.x, y0: m.y, last: null }; return; }
     }

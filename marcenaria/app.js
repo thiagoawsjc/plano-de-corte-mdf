@@ -274,6 +274,9 @@
   function byId(id) { var p = proj(); return p ? p.modulos.filter(function (m) { return m.id === id; })[0] : null; }
   function dimEdit(def, v) {
     var p = proj(); if (!p || isNaN(v)) { refresh3D(); return; }
+    var ck = MC.cotaKey(def), CL = p.cotaLock || {};
+    if (ck && CL[ck]) { toast('Cota travada: toque no cadeadinho dela para destravar'); refresh3D(); return; }
+    var fz = function (id) { return Object.keys(CL).some(function (k) { var q = k.split(':'); return q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; }); };
     v = Math.round(v);
     if (def.act === 'size') {
       var m = byId(def.id); if (!m) return;
@@ -281,6 +284,7 @@
     }
     if (def.act === 'pos') {
       var m2 = byId(def.id); if (!m2) return;
+      if (fz(m2.id)) { toast('Este módulo tem cota travada: destrave o cadeadinho dela'); refresh3D(); return; }
       if (m2.lock) { toast('Módulo travado: destrave o cadeado para mexer na posição'); refresh3D(); return; }
       var l2 = LIM[def.k]; m2[def.k] = Math.max(l2[0], Math.min(l2[1], v)); after(true); return;
     }
@@ -288,7 +292,9 @@
       var a = byId(def.a), b = byId(def.b); if (!a || !b) return;
       var ax = def.axis, sz = ax === 'x' ? a.W : a.H, g = Math.max(0, v);
       if (a.lock && b.lock) { toast('Os dois módulos estão travados: destrave um deles'); refresh3D(); return; }
-      var mover = b.lock ? a : b, nv = mover === b ? a[ax] + sz + g : b[ax] - g - sz;
+      var mover = b.lock ? a : b;
+      if (fz(mover.id)) { mover = mover === b ? a : b; if (fz(mover.id) || mover.lock) { toast('As cotas desses módulos estão travadas: destrave um cadeadinho'); refresh3D(); return; } }
+      var nv = mover === b ? a[ax] + sz + g : b[ax] - g - sz;
       var lm = LIM[ax];
       if (nv < lm[0] || nv > lm[1]) { toast('Essa medida não cabe: o módulo sairia do limite'); refresh3D(); return; }
       mover[ax] = Math.round(nv); after(true); return;
@@ -599,6 +605,9 @@
     select: function (id) { selectMod(id); },
     dim: dimEdit,
     lock: lockMod,
+    cotaLocked: function (k) { var p = proj(); return !!(p && p.cotaLock && p.cotaLock[k]); },
+    cotaLock: function (k) { var p = proj(); if (!p) return; p.cotaLock = p.cotaLock || {}; if (p.cotaLock[k]) delete p.cotaLock[k]; else p.cotaLock[k] = true; touchP(); save(); refresh3D(); },
+    frozen: function (id) { var p = proj(); return !!(p && p.cotaLock && Object.keys(p.cotaLock).some(function (k) { var q = k.split(':'); return q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; })); },
     move: function (id, x, y, fin) {
       var xi = $('#modForm [data-k="x"]'), yi = $('#modForm [data-k="y"]');
       if (id === selMod) { if (xi) xi.value = x; if (yi) yi.value = y; }

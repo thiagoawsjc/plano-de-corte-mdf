@@ -128,3 +128,6 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 .stage .cota.lock { border-color: #8a8478; padding: 1px 5px; cursor: pointer; font-size: 13px; }
 .stage .cota.lock.on { background: #f4d9a8; border-color: #b4691a; }
 .stage .cota-in { position: absolute; transform: translate(-50%, -50%); z-index: 4; width: 84px; font: 700 14px var(--mono); padding: 3px 6px; border: 2px solid #1b6b8a; border-radius: 6px; }
+
+.stage .cota .cl { margin-left: 5px; font-size: 10px; opacity: .75; cursor: pointer; padding: 0 1px; }
+.stage .cota.cl-on { background: #f4d9a8; border-color: #b4691a; }
