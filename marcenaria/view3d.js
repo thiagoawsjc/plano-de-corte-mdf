@@ -48,7 +48,7 @@
   function addHandle(mesh, pc, pid) {
     var sx = pc.sx * S, sy = pc.sy * S, sz = pc.sz * S, zf = sz / 2;
     var door = pc.handle === 'porta', h, hx;
-    if (pid === 'toque') return;
+    if (pid === 'toque' || pid === 'nenhum') return;
     if (pid === 'alca' || pid === 'alca-longa') {
       var L = pid === 'alca' ? 1.6 : Math.min((door ? sy : sx) * 0.7, 6);
       h = new THREE.Mesh(door ? new THREE.BoxGeometry(0.13, L, 0.2) : new THREE.BoxGeometry(L, 0.13, 0.2), DARK);

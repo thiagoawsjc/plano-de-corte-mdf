@@ -435,7 +435,7 @@
       '<div><div class="card"><h2>Preços e ajustes</h2><div class="grid">' + CFG_FIELDS.map(function (f) {
         return '<label class="f">' + f[1] + '<input type="number" inputmode="decimal" step="any" min="0" data-c="' + f[0] + '" value="' + c[f[0]] + '"></label>';
       }).join('') + '</div>' +
-      '<h3>Puxadores</h3><div class="grid">' + MC.PUXADORES.map(function (pu) {
+      '<h3>Puxadores</h3><div class="grid">' + MC.PUXADORES.filter(function (pu) { return pu.id !== 'nenhum'; }).map(function (pu) {
         var v = c.puxPreco[pu.id] != null ? c.puxPreco[pu.id] : pu.preco;
         return '<label class="f">' + pu.nome + ' (R$ por ' + (pu.un === 'm' ? 'metro' : 'unidade') + ')<input type="number" inputmode="decimal" step="any" min="0" data-cp="' + pu.id + '" value="' + v + '"></label>';
       }).join('') + '</div><p class="help">Os preços são de exemplo. Ajuste para os valores do seu fornecedor.</p></div></div></div>';
@@ -476,6 +476,7 @@
     concha: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><path class="hd" d="M60 28c14 0 24 6 24 14s-10 12-24 12-24-4-24-12 10-14 24-14z"/><path fill="#555b60" d="M60 33c9 0 16 4 16 9s-7 8-16 8-16-3-16-8 7-9 16-9z"/></svg>',
     bolinha: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><circle class="hd" cx="88" cy="40" r="9"/><circle fill="#7d848a" cx="85" cy="37" r="3"/></svg>',
     chanfro: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><polygon fill="#e6cfa6" points="14,10 18,6 102,6 106,10 98,22 22,22"/><line x1="22" y1="22" x2="98" y2="22" stroke="#7a6552" stroke-width="1.5"/></svg>',
+    nenhum: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/></svg>',
     toque: '<svg viewBox="0 0 120 80" aria-hidden="true"><rect class="pn" x="14" y="6" width="92" height="68" rx="4"/><circle cx="60" cy="40" r="11" fill="none" stroke="#2c3236" stroke-width="3"/><circle cx="60" cy="40" r="4" fill="#2c3236"/></svg>'
   };
 

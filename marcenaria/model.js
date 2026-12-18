@@ -25,6 +25,7 @@
 
   /* ---------- puxadores (tipos citados em lojas e guias de marcenaria) ---------- */
   MC.PUXADORES = [
+    { id: 'nenhum', nome: 'Sem puxador', un: 'un', preco: 0, txt: 'Sem nenhum puxador na frente. Nada entra no orçamento.' },
     { id: 'alca', nome: 'Alça', un: 'un', preco: 22, txt: 'Barra aparafusada. Pegada firme, comum em cozinhas.' },
     { id: 'alca-longa', nome: 'Alça longa', un: 'un', preco: 55, txt: 'Barra comprida, acompanha boa parte da porta ou gaveta.' },
     { id: 'gola', nome: 'Gola (perfil)', un: 'm', preco: 38, txt: 'Perfil de alumínio na borda, sem peça saliente. Preço por metro.' },
@@ -369,6 +370,7 @@
         fita += pc.fita || 0;
         if (pc.type === 'frente') {
           var pid = pc.handle === 'porta' ? m.puxPorta : m.puxGaveta, pu = MC.puxador(pid);
+          if (pid === 'nenhum') return;
           var o = pux[pid] || (pux[pid] = { id: pid, nome: pu.nome, un: pu.un, qtd: 0, preco: cfg.puxPreco[pid] != null ? cfg.puxPreco[pid] : pu.preco });
           o.qtd += pu.un === 'm' ? pc.cw / 1000 : 1;
         }
