@@ -101,6 +101,12 @@
   MC.sideCover = function (m, side, all, walls) {
     var wall = side === 'esq' ? (walls.esq && m.x <= 30) : (walls.dir > 0 && Math.abs(m.x + m.W - walls.dir) <= 30);
     if (wall) return 'wall';
+    var rasa = all.some(function (o) {   // encostou em módulo mais raso: sobra parte à vista, mesmo que também encoste em outro da mesma profundidade
+      if (o.id === m.id || !(o.y < m.y + m.H && o.y + o.H > m.y)) return false;
+      var hit = side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
+      return hit && MC.prof(o) < MC.prof(m) - 5;
+    });
+    if (rasa) return 'open';
     var full = all.some(function (o) {
       if (o.id === m.id) return false;
       var hit = side === 'esq' ? Math.abs(o.x + o.W - m.x) <= 20 : Math.abs(m.x + m.W - o.x) <= 20;
