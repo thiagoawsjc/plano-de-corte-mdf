@@ -208,7 +208,7 @@
       '<h3>Tamponamento</h3><div class="grid">' +
       '<label class="f">Lado esquerdo<select data-k="tampEsq">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampEsq) + '</select><span class="help" id="tampE"></span></label>' +
       '<label class="f">Lado direito<select data-k="tampDir">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampDir) + '</select><span class="help" id="tampD"></span></label>' +
-      '<label class="f">Em cima<select data-k="tampTopo">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampTopo) + '</select><span class="help" id="tampT"></span></label>' +
+      '<label class="f">Em cima<select data-k="tampTopo">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Sarrafo']], m.tampTopo === 'sem' ? 'sem' : 'auto') + '</select><span class="help" id="tampT"></span></label>' +
       '<label class="f">Embaixo<select data-k="tampBase">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampBase) + '</select><span class="help" id="tampB"></span></label></div>' +
       '<p class="help">Automático: nas laterais, chapa inteira se o lado ficar exposto e sarrafo se encostar na parede ou em outro módulo. Em cima, sempre sarrafo. Os tampões ficam dentro das medidas totais do módulo (o corpo fica menor).</p>' +
       '<h3>Fechamento até o teto</h3><label class="f">Faixa entre o módulo e o teto<select data-k="fechTeto">' + opts([['sem', 'Sem fechamento'], ['auto', 'Automático (cola no teto)']], m.fechTeto) + '</select><span class="help" id="fechT"></span></label>' +
