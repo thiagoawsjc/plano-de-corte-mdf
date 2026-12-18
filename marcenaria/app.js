@@ -6,7 +6,7 @@
   var selMod = null, D = null, screen = 'clientes', prevImg = '';
   var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200], tampLarg: [20, 300] };
+  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200], tampLarg: [20, 300], tampSobra: [0, 100] };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -189,6 +189,13 @@
       return '<button class="pick' + (pu.id === cur ? ' on' : '') + '" data-act="pux" data-k="' + key + '" data-id="' + pu.id + '" aria-pressed="' + (pu.id === cur) + '">' + '<span class="pth">' + (PUX_SVG[pu.id] || '') + '</span><span class="ptx"><b>' + pu.nome + '</b><small>' + esc(pu.txt || '') + '</small></span><span class="pok">' + (pu.id === cur ? '✓' : '') + '</span></button>';
     }).join('') + '</div><p class="help">' + esc(MC.puxador(cur).txt) + '</p>';
   }
+  function tampOn(m, s) { var v = s === 'esq' ? m.tampEsq : s === 'dir' ? m.tampDir : s === 'topo' ? m.tampTopo : m.tampBase; return !!v && v !== 'sem'; }
+  function tampSquare(m) {
+    var ord = (m.tampOrd || []).filter(function (s) { return tampOn(m, s); });
+    ['esq', 'dir', 'topo', 'base'].forEach(function (s) { if (tampOn(m, s) && ord.indexOf(s) < 0) ord.push(s); });
+    function bt(s, label) { var on = tampOn(m, s), n = ord.indexOf(s) + 1; return '<button type="button" class="tq tq-' + s + (on ? ' on' : '') + '" data-act="tamp-lado" data-v="' + s + '" aria-pressed="' + on + '" title="' + label + '">' + (on ? n : '') + '</button>'; }
+    return '<div class="tqbox" role="group" aria-label="Lados com tamponamento">' + bt('topo', 'Em cima') + bt('esq', 'Lado esquerdo') + '<span class="tqmid">módulo</span>' + bt('dir', 'Lado direito') + bt('base', 'Embaixo') + '</div>';
+  }
   function renderForm() {
     var m = curMod(), f = $('#modForm');
     if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
@@ -210,12 +217,9 @@
       '<div class="bar"><label class="ck"><input type="checkbox" data-k="fundo"' + (m.fundo ? ' checked' : '') + '> Com fundo (MDF 6 mm)</label>' +
       '<label class="f" style="min-width:200px">Tipo de fundo<select data-k="fundoTipo"' + (m.fundo ? '' : ' disabled') + '>' + opts([['sobreposto', 'Sobreposto (aplicado atrás)'], ['embutido', 'Embutido (no rasgo)']], m.fundoTipo) + '</select></label></div>' +
       '<p class="help">O fundo da gaveta é sempre embutido. Balcão costuma levar fundo sobreposto, aéreo e armário alto levam fundo embutido.</p>' +
-      '<h3>Tamponamento</h3><div class="grid col1"><label class="f">Espessura do tamponamento<select data-k="tampEsp">' + opts([['simples', 'Simples (15 mm)'], ['engrossado', 'Engrossado (30 mm: chapa na face, oco por dentro, sarrafo na frente e atrás)']], m.tampEsp || 'simples') + '</select></label>' + numF('tampLarg', 'Largura do tamponamento em sarrafo e do sarrafo do engrossado (mm)', m) + '</div><div class="grid">' +
-      '<label class="f">Lado esquerdo<select data-k="tampEsq">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampEsq) + '</select><span class="help" id="tampE"></span></label>' +
-      '<label class="f">Lado direito<select data-k="tampDir">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampDir) + '</select><span class="help" id="tampD"></span></label>' +
-      '<label class="f">Em cima<select data-k="tampTopo">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Sarrafo']], m.tampTopo === 'sem' ? 'sem' : 'auto') + '</select><span class="help" id="tampT"></span></label>' +
-      '<label class="f">Embaixo<select data-k="tampBase">' + opts([['sem', 'Sem tamponamento'], ['auto', 'Automático'], ['chapa', 'Chapa inteira'], ['sarrafo', 'Sarrafo']], m.tampBase) + '</select><span class="help" id="tampB"></span></label></div>' +
-      '<p class="help">Automático: nas laterais, chapa inteira se o lado ficar exposto e sarrafo se encostar na parede ou em outro módulo. Em cima, sempre sarrafo. Os tampões ficam dentro das medidas totais do módulo (o corpo fica menor).</p>' +
+      '<h3>Tamponamento</h3><div class="grid col1"><label class="f">Espessura do tamponamento<select data-k="tampEsp">' + opts([['simples', 'Simples (15 mm)'], ['engrossado', 'Engrossado (30 mm: chapa na face, oco por dentro, sarrafo na frente e atrás)']], m.tampEsp || 'simples') + '</select></label>' + numF('tampLarg', 'Largura do tamponamento em sarrafo e do sarrafo do engrossado (mm)', m) + '' + numF('tampSobra', 'Sobra do tamponamento para a frente do móvel (mm)', m) + '</div>' +
+      tampSquare(m) +
+      '<p class="help">Clique nos lados que levam tamponamento. O app decide sozinho se vai chapa inteira ou sarrafo (chapa se o lado ficar exposto, sarrafo se encostar na parede ou em outro módulo; em cima é sempre sarrafo). A ordem dos cliques manda: o último que você marcar passa por cima dos outros, indo até a ponta. Os números mostram a ordem. A sobra deixa o tamponamento passar da frente do móvel, mais ou menos até a face da porta.</p>' +
       '<h3>Fechamento até o teto</h3><label class="f">Faixa entre o módulo e o teto<select data-k="fechTeto">' + opts([['sem', 'Sem fechamento'], ['auto', 'Automático (cola no teto)']], m.fechTeto) + '</select><span class="help" id="fechT"></span></label>' +
       '<div class="grid col1">' + numF('fechRecuo', 'Recuo do roda-teto: da frente do móvel para trás (mm)', m) + '</div><p class="help">O fechamento contorna o conjunto: lateral exposta vai até a parede e, onde um módulo é mais fundo que o vizinho, ele faz o degrau.</p>' +
       '<h3>Acabamento das frentes</h3><div class="sw">' + MC.FINISHES.map(function (fi) {
@@ -468,12 +472,13 @@
       sel('fixacao', 'Fixação', PAD_FIX, d.fixacao || 'confirmat') +
       sel('tampEsp', 'Espessura do tamponamento', [['simples', 'Simples (15 mm)'], ['engrossado', 'Engrossado (30 mm)']], d.tampEsp || 'simples') +
       '<label class="f">Largura do tamponamento em sarrafo (mm)<input type="number" inputmode="numeric" min="20" max="300" data-pd="tampLarg" value="' + (d.tampLarg || 60) + '"></label>' +
+      '<label class="f">Sobra do tamponamento para a frente (mm)<input type="number" inputmode="numeric" min="0" max="100" data-pd="tampSobra" value="' + (d.tampSobra || 0) + '"></label>' +
       '<label class="f">Recuo do roda-teto, da frente para trás (mm)<input type="number" inputmode="numeric" min="0" max="200" data-pd="fechRecuo" value="' + (d.fechRecuo || 0) + '"></label>' +
       '</div><div class="bar"><button class="btn sec sm" data-act="pad-all">Aplicar a todos os módulos que já existem</button></div></div>';
     box.open = open;
   }
   function padApply(m, d) {
-    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'fechRecuo'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
+    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'tampSobra', 'fechRecuo'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
   }
   function ambAfter(re) { touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt(); if (re) renderAmb(); }
   function ambSet(t, isChange) {
@@ -650,6 +655,15 @@
     else if (a === 'preset') addModule(b.getAttribute('data-t'));
     else if (a === 'mod-sel') selectMod(id);
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
+    else if (a === 'tamp-lado') {
+      m = curMod(); if (m) {
+        var sd = b.getAttribute('data-v'), key = { esq: 'tampEsq', dir: 'tampDir', topo: 'tampTopo', base: 'tampBase' }[sd], on = tampOn(m, sd);
+        m[key] = on ? 'sem' : 'auto';
+        m.tampOrd = (m.tampOrd || []).filter(function (s) { return s !== sd; });
+        if (!on) m.tampOrd.push(sd);
+        after(true);
+      }
+    }
     else if (a === 'mod-rot') {
       m = curMod(); p = proj();
       if (m && MC.isCanto(m)) { m.lado = m.lado === 'dir' ? 'esq' : 'dir'; after(true); }
@@ -684,7 +698,7 @@
     var p = proj(); if (!p) return;
     if ((k = t.getAttribute('data-pd'))) {
       var dd = p.padrao = p.padrao || {}, pv = t.value;
-      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
+      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : k === 'tampSobra' ? [0, 100] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
       dd[k] = pv; if (isChange) { touchP(); save(); } return;
     }
     if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }

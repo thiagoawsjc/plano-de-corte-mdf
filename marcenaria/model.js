@@ -87,7 +87,7 @@
       fundo: true, fundoTipo: p.fundoTipo, // 'sobreposto' ou 'embutido'
       base: p.base, hb: p.hb,              // 'pes', 'rodape' ou 'nenhum'
       tampEsq: 'auto', tampDir: 'auto',      // 'sem', 'auto', 'chapa', 'sarrafo'
-      parede: 'fundo', fechRecuo: 0, tampEsp: 'simples', tampLarg: 60,
+      parede: 'fundo', fechRecuo: 0, tampEsp: 'simples', tampLarg: 60, tampSobra: 0, tampOrd: [],
       fechTeto: (tipo === 'aereo' || tipo === 'cantoAereo' || tipo === 'alto' || tipo === 'guardaroupa') ? 'auto' : 'sem',   // fechamento até o teto
       lock: false,                         // posição travada (cadeado)
       tampTopo: 'auto', tampBase: 'sem',    // idem, para cima e para baixo
@@ -314,39 +314,53 @@
     }
 
     // tamponamento: o tampão fica dentro da largura total do módulo.
+    // Ordem dos cliques: o último a ser marcado "passa" por cima dos anteriores (vai até a ponta); os anteriores ficam mais curtos.
     // Engrossado (30 mm): a face que aparece é chapa inteira e por dentro fica oco, só com um sarrafo na frente e outro atrás.
+    // Sobra: o tampão passa da frente do móvel em tampSobra mm.
+    var sob2 = Math.max(0, Math.min(m.tampSobra || 0, 100));
+    var ord = (m.tampOrd && m.tampOrd.length ? m.tampOrd : []).concat(['esq', 'dir', 'topo', 'base']).filter(function (s, ix, ar) { return ar.indexOf(s) === ix; });
+    function later(a, b) { return ord.indexOf(a) > ord.indexOf(b); }
+    var thk = { esq: tE ? TT : 0, dir: tD ? TT : 0, topo: tT ? TT : 0, base: tB ? TT : 0 };
     function tamp(mode, side) {
       if (!mode) return;
-      var nm = side < 0 ? 'esquerdo' : 'direito', xo = side * (W / 2 - T / 2), xi = side * (W / 2 - T - T / 2);
+      var sn = side < 0 ? 'esq' : 'dir', nm = side < 0 ? 'esquerdo' : 'direito', xo = side * (W / 2 - T / 2);
+      var upT = later(sn, 'topo') ? thk.topo : 0, upB = later(sn, 'base') ? thk.base : 0;   // este lado passa por cima do tampão de cima/baixo
+      var hh = Hc + upT + upB, yc = hb + (Hc - upB + upT) / 2 + 0;   // centro vertical
+      yc = (hb - upB) + hh / 2;
+      var dz = D + sob2, zc = sob2 / 2;
       if (mode === 'chapa') {
-        var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', D, Hc, T, Hc, D, xo, hb + Hc / 2, 0);
-        p.fita = Hc + D;
+        var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', dz, hh, T, hh, dz, xo, yc, zc);
+        p.fita = hh + dz;
         if (nT === 2) [1, -1].forEach(function (fz) {
-          var s = add('Tamponamento ' + nm + ' (sarrafo ' + (fz > 0 ? 'da frente' : 'de trás') + ', engrossado)', 'tampon', LG, Hc, T, Hc, LG, xi, hb + Hc / 2, fz * (D / 2 - LG / 2));
-          s.fita = fz > 0 ? Hc : 0;
+          var s = add('Tamponamento ' + nm + ' (sarrafo ' + (fz > 0 ? 'da frente' : 'de trás') + ', engrossado)', 'tampon', LG, hh, T, hh, LG, side * (W / 2 - T - T / 2), yc, fz > 0 ? D / 2 + sob2 - LG / 2 : -D / 2 + LG / 2);
+          s.fita = fz > 0 ? hh : 0;
         });
       } else {
         for (var k = 0; k < nT; k++) {
-          var q = add('Tamponamento ' + nm + ' (sarrafo' + (nT === 2 ? ', camada ' + (k + 1) : '') + ')', 'tampon', LG, Hc, T, Hc, LG, side * (W / 2 - T / 2 - k * T), hb + Hc / 2, D / 2 - LG / 2);
-          q.fita = k === 0 ? 2 * Hc : 0;
+          var q = add('Tamponamento ' + nm + ' (sarrafo' + (nT === 2 ? ', camada ' + (k + 1) : '') + ')', 'tampon', LG, hh, T, hh, LG, side * (W / 2 - T / 2 - k * T), yc, D / 2 + sob2 - LG / 2);
+          q.fita = k === 0 ? 2 * hh : 0;
         }
       }
     }
     tamp(tE, -1); tamp(tD, 1);
     function tampH(mode, topo) {
       if (!mode) return;
-      var nm = topo ? 'superior' : 'inferior', yo = topo ? H - T / 2 : hb0 + T / 2, yi = topo ? H - T - T / 2 : hb0 + T + T / 2;
+      var sn = topo ? 'topo' : 'base', nm = topo ? 'superior' : 'inferior';
+      var yo = topo ? H - T / 2 : hb0 + T / 2, yi = topo ? H - T - T / 2 : hb0 + T + T / 2;
+      var cl = later(sn, 'esq') ? 0 : thk.esq, cr = later(sn, 'dir') ? 0 : thk.dir;   // lateral mais nova passa por cima: o tampão horizontal fica entre elas
+      var ww = W - cl - cr, xc = (cl - cr) / 2;
+      var dz = D + sob2, zc = sob2 / 2;
       if (mode === 'chapa') {
-        var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', W, D, W, T, D, 0, yo, 0);
-        p.fita = W;
+        var p = add('Tamponamento ' + nm + ' (chapa inteira)', 'tampon', ww, dz, ww, T, dz, xc, yo, zc);
+        p.fita = ww;
         if (nT === 2) [1, -1].forEach(function (fz) {
-          var s = add('Tamponamento ' + nm + ' (sarrafo ' + (fz > 0 ? 'da frente' : 'de trás') + ', engrossado)', 'tampon', W, LG, W, T, LG, 0, yi, fz * (D / 2 - LG / 2));
-          s.fita = fz > 0 ? W : 0;
+          var s = add('Tamponamento ' + nm + ' (sarrafo ' + (fz > 0 ? 'da frente' : 'de trás') + ', engrossado)', 'tampon', ww, LG, ww, T, LG, xc, yi, fz > 0 ? D / 2 + sob2 - LG / 2 : -D / 2 + LG / 2);
+          s.fita = fz > 0 ? ww : 0;
         });
       } else {
         for (var k = 0; k < nT; k++) {
-          var q = add('Tamponamento ' + nm + ' (sarrafo' + (nT === 2 ? ', camada ' + (k + 1) : '') + ')', 'tampon', W, LG, W, T, LG, 0, topo ? H - T / 2 - k * T : hb0 + T / 2 + k * T, D / 2 - LG / 2);
-          q.fita = k === 0 ? W : 0;
+          var q = add('Tamponamento ' + nm + ' (sarrafo' + (nT === 2 ? ', camada ' + (k + 1) : '') + ')', 'tampon', ww, LG, ww, T, LG, xc, topo ? H - T / 2 - k * T : hb0 + T / 2 + k * T, D / 2 + sob2 - LG / 2);
+          q.fita = k === 0 ? ww : 0;
         }
       }
     }
