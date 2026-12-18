@@ -129,7 +129,7 @@
       b.addEventListener('click', function (e) { if (e.target === sp2) { e.stopImmediatePropagation(); if (cb.cotaLock) cb.cotaLock(ck); } }, true);
     }
     labelLayer.appendChild(b);
-    labels.push({ parent: parent, pos: pos, dom: b });
+    labels.push({ parent: parent, pos: pos, dom: b, wall: /^(pos|gap|ceil|wallR)$/.test(def.act) });
   }
   function editLabel(b, text, def) {
     var inp = document.createElement('input'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.className = 'cota-in';
@@ -156,6 +156,12 @@
     labels.forEach(function (l) {
       v.copy(l.pos); l.parent.localToWorld(v); v.project(camera);
       var vis = v.z > -1 && v.z < 1;
+      if (vis && l.wall && !snapAll) {   // cota de distância é uma placa na parede: some atrás do móvel
+        var wp = l.parent.localToWorld(l.pos.clone()), dr = wp.clone().sub(camera.position), dl = dr.length();
+        raycaster.set(camera.position, dr.normalize()); raycaster.far = Math.max(0, dl - 0.12);
+        var occl = raycaster.intersectObjects(Object.keys(groups).map(function (k) { return groups[k]; }), true).some(function (h) { return h.object.isMesh && !h.object.userData.outline; });
+        raycaster.far = Infinity; if (occl) vis = false;
+      }
       var x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
       l.dom.style.display = vis ? '' : 'none';
       l.dom.style.left = x + 'px'; l.dom.style.top = y + 'px';
@@ -167,8 +173,9 @@
     var perp = Math.abs(ax.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
     [a, b].forEach(function (p) { pts.push(p.clone().addScaledVector(perp, -0.12), p.clone().addScaledVector(perp, 0.12)); });
     var geo = new THREE.BufferGeometry().setFromPoints(pts);
-    var ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x1b6b8a, depthTest: false, transparent: true }));
-    ln.renderOrder = 997; ln.raycast = function () {};
+    var onWall = def && /^(pos|gap|ceil|wallR)$/.test(def.act);
+    var ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x1b6b8a, depthTest: !!onWall, transparent: true }));
+    ln.renderOrder = onWall ? 5 : 997; ln.raycast = function () {};
     geo.setIndex([0, 1, 2, 3, 4, 5]);
     g.add(ln);
     var mid = new THREE.Vector3().copy(a).add(b).multiplyScalar(0.5);
