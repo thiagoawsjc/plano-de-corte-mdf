@@ -185,7 +185,7 @@
     var sd = parOf(m) === 'esq' ? -1 : 1;   // na parede esquerda o fundo do ambiente fica à direita do módulo
     if (dist && m.x > 5 && !viz) dimLine(g, new THREE.Vector3(-sd * (w / 2 + m.x * S), h * 0.25, d / 2), new THREE.Vector3(-sd * w / 2, h * 0.25, d / 2), Math.round(m.x) + ' mm', { act: 'pos', id: m.id, k: 'x' });
     if (dist && m.y > 5) dimLine(g, new THREE.Vector3(-w / 4, -m.y * S, d / 2), new THREE.Vector3(-w / 4, 0, d / 2), Math.round(m.y) + ' mm', { act: 'pos', id: m.id, k: 'y' });
-    if (dist && room && room.H - (m.y + m.H) > 5) dimLine(g, new THREE.Vector3(w / 4, h, d / 2), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, d / 2), Math.round(room.H - m.y - m.H) + ' mm', { act: 'none' });
+    if (dist && room && room.H - (m.y + m.H) > -1) dimLine(g, new THREE.Vector3(w / 4, h, d / 2), new THREE.Vector3(w / 4, h + (room.H - m.y - m.H) * S, d / 2), Math.round(room.H - m.y - m.H) + ' mm', { act: 'ceil', id: m.id });
     if (m.id === selId) addLabel(g, new THREE.Vector3(-w / 2, h + o * 0.1, d / 2), m.lock ? '🔒' : '🔓', { act: 'lock', id: m.id }, m.lock ? 'lock on' : 'lock');
   }
   var gapGroup = null;

@@ -193,7 +193,7 @@
     var m = curMod(), f = $('#modForm');
     if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
     f.innerHTML = '<h2>Módulo selecionado</h2>' +
-      '<div class="bar"><button class="btn sec sm" data-act="sec-min">Minimizar tudo</button><button class="btn sec sm" data-act="sec-max">Abrir tudo</button></div>' +
+      '<div class="bar"><button class="btn sec sm" data-act="sec-min" title="Minimizar tudo" aria-label="Minimizar tudo" style="min-width:44px;font-size:20px;line-height:1">−</button><button class="btn sec sm" data-act="sec-max" title="Abrir tudo" aria-label="Abrir tudo" style="min-width:44px;font-size:20px;line-height:1">+</button></div>' +
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
       '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
       '<h3>Posição na parede</h3><div class="grid col1"><label class="f">Parede de referência (o fundo do módulo encosta nela)<select data-k="parede">' + opts([['fundo', 'Parede do fundo'], ['esq', 'Parede da esquerda'], ['dir', 'Parede da direita']], m.parede || 'fundo') + '</select></label>' + numF('x', (m.parede || 'fundo') === 'fundo' ? 'Distância da parede esquerda (mm)' : 'Distância da parede do fundo (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
@@ -223,6 +223,7 @@
       }).join('') + '</div>' +
       (m.portas > 0 ? '<h3>Puxador das portas</h3>' + pickers(m, 'porta', 'puxPorta') : '') +
       (m.gavetas > 0 ? '<h3>Puxador das gavetas</h3>' + pickers(m, 'gaveta', 'puxGaveta') : '') +
+      '<div class="bar"><button class="btn sec" data-act="mod-rot">Girar 90°</button></div><p class="help">' + (MC.isCanto(m) ? 'No módulo de canto, gira o canto: do lado esquerdo para o direito e vice-versa.' : 'Gira o módulo para a próxima parede do ambiente (fundo, direita, esquerda), de costas para ela.') + '</p>' +
       '<div class="bar"><button class="btn sec" data-act="mod-dup">Duplicar</button><button class="btn del" data-act="mod-del">Excluir módulo</button></div>';
     wrapSections(f);
     tampTxt();
@@ -247,6 +248,13 @@
     });
     f.classList.toggle('allmin', !!closed.__all);
   }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    var t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    var m = curMod(); if (!m || screen !== 'modulos') return;
+    e.preventDefault();
+    if (window.confirm('Apagar de verdade o módulo "' + m.nome + '"?')) { var p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== m.id; }); selMod = null; after(true); toast('Módulo apagado'); }
+  });
   document.addEventListener('toggle', function (e) {
     var d = e.target; if (d && d.classList && d.classList.contains('mdet')) closed[d.getAttribute('data-key')] = !d.open;
   }, true);
@@ -269,7 +277,28 @@
     var fh = $('#fechT'); if (fh) fh.textContent = m.fechTeto !== 'auto' ? '' : inf.fechH > 0 ? 'Faixa de ' + inf.fechH + ' mm de altura, colada no teto (cor das frentes)' : 'Sem vão até o teto. Ligue o ambiente e informe o pé-direito para calcular.';
     if (tt) tt.textContent = tv(inf.tT, m.tampTopo, true); if (tb) tb.textContent = tv(inf.tB, m.tampBase, false);
   }
-  function after(rerenderForm) {
+  /* distâncias travadas decidem o que muda: com o teto travado, o que estiver destravado se ajusta sozinho.
+     mode: 'bottom' = a distância de baixo acabou de ser editada (a altura se ajusta); 'H' = a altura foi editada (a posição se ajusta) */
+  function enforceCeil(m, mode) {
+    var p = proj(); if (!p || !p.amb.on) return;
+    var cd = p.cotaLock && p.cotaLock['c:' + m.id]; if (typeof cd !== 'number') return;
+    var CL = p.cotaLock, ceil = p.amb.H, top = ceil - cd, E = 1;
+    var bottomFixed = mode === 'bottom' || !!CL['p:' + m.id + ':y'] || p.modulos.some(function (o) {
+      return o.id !== m.id && (o.parede || 'fundo') === (m.parede || 'fundo') && CL['g:' + [o.id, m.id].sort().join('|') + ':y'] && o.y + o.H <= m.y + E;
+    });
+    if (mode === 'H' || !bottomFixed) { m.y = Math.max(0, Math.round(top - m.H)); }
+    else {
+      var nh = Math.round(top - m.y), lh = LIM.H;
+      if (CL['s:' + m.id + ':H'] && nh !== m.H) { toast('A altura está travada: não dá para fechar a distância do teto'); return; }
+      m.H = Math.max(lh[0], Math.min(lh[1], nh));
+    }
+  }
+  function enforceAll(mode, id) {
+    var p = proj(); if (!p) return;
+    p.modulos.forEach(function (m) { enforceCeil(m, id === m.id ? mode : null); });
+  }
+  function after(rerenderForm, mode, id) {
+    enforceAll(mode, id);
     touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt();
     if (rerenderForm) renderForm();
   }
@@ -280,15 +309,22 @@
     if (ck && CL[ck]) { toast('Cota travada: toque no cadeadinho dela para destravar'); refresh3D(); return; }
     var fz = function (id) { return Object.keys(CL).some(function (k) { var q = k.split(':'); return q[0] === 's' ? false : q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; }); };
     v = Math.round(v);
+    if (def.act === 'ceil') {
+      var mc = byId(def.id); if (!mc || !p.amb.on) return;
+      var topn = p.amb.H - Math.max(0, v), CLc = p.cotaLock || {}, bfix = !!CLc['p:' + mc.id + ':y'] || p.modulos.some(function (o) { return o.id !== mc.id && (o.parede || 'fundo') === (mc.parede || 'fundo') && CLc['g:' + [o.id, mc.id].sort().join('|') + ':y'] && o.y + o.H <= mc.y + 1; });
+      if (bfix) { if (CLc['s:' + mc.id + ':H']) { toast('A altura e a distância de baixo estão travadas: destrave uma delas'); refresh3D(); return; } var nh2 = Math.round(topn - mc.y); if (nh2 < LIM.H[0] || nh2 > LIM.H[1]) { toast('Essa distância do teto não cabe nesse módulo'); refresh3D(); return; } mc.H = nh2; }
+      else { var ny2 = Math.round(topn - mc.H); if (ny2 < 0) { toast('Essa distância do teto não cabe nesse módulo'); refresh3D(); return; } mc.y = ny2; }
+      after(true); return;
+    }
     if (def.act === 'size') {
       var m = byId(def.id); if (!m) return;
-      var l = LIM[def.k]; m[def.k] = Math.max(l[0], Math.min(l[1], v)); after(true); return;
+      var l = LIM[def.k]; m[def.k] = Math.max(l[0], Math.min(l[1], v)); after(true, def.k === 'H' ? 'H' : null, m.id); return;
     }
     if (def.act === 'pos') {
       var m2 = byId(def.id); if (!m2) return;
       if (fz(m2.id)) { toast('Este módulo tem cota travada: destrave o cadeadinho dela'); refresh3D(); return; }
       if (m2.lock) { toast('Módulo travado: destrave o cadeado para mexer na posição'); refresh3D(); return; }
-      var l2 = LIM[def.k]; m2[def.k] = Math.max(l2[0], Math.min(l2[1], v)); after(true); return;
+      var l2 = LIM[def.k]; m2[def.k] = Math.max(l2[0], Math.min(l2[1], v)); after(true, def.k === 'y' ? 'bottom' : null, m2.id); return;
     }
     if (def.act === 'gap') {
       var a = byId(def.a), b = byId(def.b); if (!a || !b) return;
@@ -299,7 +335,7 @@
       var nv = mover === b ? a[ax] + sz + g : b[ax] - g - sz;
       var lm = LIM[ax];
       if (nv < lm[0] || nv > lm[1]) { toast('Essa medida não cabe: o módulo sairia do limite'); refresh3D(); return; }
-      mover[ax] = Math.round(nv); after(true); return;
+      mover[ax] = Math.round(nv); after(true, ax === 'y' ? 'bottom' : null, mover.id); return;
     }
   }
   var PAR_NOME = { fundo: 'parede do fundo', esq: 'parede da esquerda', dir: 'parede da direita' };
@@ -394,7 +430,7 @@
     if (ALIM[k]) {
       var v = parseFloat(t.value); if (isNaN(v)) return;
       if (v < ALIM[k][0] || v > ALIM[k][1]) { if (!isChange) return; v = Math.max(ALIM[k][0], Math.min(ALIM[k][1], v)); t.value = v; }
-      a[k] = Math.round(v); ambAfter(false); return;
+      a[k] = Math.round(v); if (k === 'H') enforceAll(null, null); ambAfter(false); return;
     }
     a[k] = t.value; ambAfter(false);
   }
@@ -557,6 +593,15 @@
     else if (a === 'preset') addModule(b.getAttribute('data-t'));
     else if (a === 'mod-sel') selectMod(id);
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
+    else if (a === 'mod-rot') {
+      m = curMod(); p = proj();
+      if (m && MC.isCanto(m)) { m.lado = m.lado === 'dir' ? 'esq' : 'dir'; after(true); }
+      else if (m) {
+        var ordem = ['fundo'].concat(p.amb.on && p.amb.dir ? ['dir'] : []).concat(p.amb.on && p.amb.esq ? ['esq'] : []);
+        if (ordem.length < 2) toast('Para girar, ligue o ambiente e as paredes da esquerda ou da direita');
+        else setWall(m.id, ordem[(ordem.indexOf(m.parede || 'fundo') + 1) % ordem.length]);
+      }
+    }
     else if (a === 'mod-del') arm(b, 'Toque de novo para excluir', function () { p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== selMod; }); selMod = null; after(true); });
     else if (a === 'acab') { m = curMod(); if (m) { m.acab = b.getAttribute('data-v'); after(true); } }
     else if (a === 'tamp-all') { p = proj(); var te = $('#tampAllE').value, tl = Math.max(20, Math.min(300, parseInt($('#tampAllL').value, 10) || 60)); p.modulos.forEach(function (mm) { mm.tampEsp = te; mm.tampLarg = tl; }); touchP(); after(true); toast('Tamponamento aplicado em todos os módulos'); }
@@ -634,7 +679,7 @@
     lock: lockMod,
     wall: setWall,
     cotaLocked: function (k) { var p = proj(); return !!(p && p.cotaLock && p.cotaLock[k]); },
-    cotaLock: function (k) { var p = proj(); if (!p) return; p.cotaLock = p.cotaLock || {}; if (p.cotaLock[k]) delete p.cotaLock[k]; else p.cotaLock[k] = true; touchP(); save(); refresh3D(); },
+    cotaLock: function (k) { var p = proj(); if (!p) return; p.cotaLock = p.cotaLock || {}; if (p.cotaLock[k]) delete p.cotaLock[k]; else if (k.charAt(0) === 'c') { var mq = byId(k.slice(2)); p.cotaLock[k] = mq && p.amb.on ? Math.max(0, p.amb.H - mq.y - mq.H) : 0; } else p.cotaLock[k] = true; touchP(); save(); refresh3D(); },
     frozen: function (id) { var p = proj(); return !!(p && p.cotaLock && Object.keys(p.cotaLock).some(function (k) { var q = k.split(':'); return q[0] === 's' ? false : q[0] === 'p' ? q[1] === id : q[1].split('|').indexOf(id) >= 0; })); },
     move: function (id, x, y, fin) {
       var xi = $('#modForm [data-k="x"]'), yi = $('#modForm [data-k="y"]');

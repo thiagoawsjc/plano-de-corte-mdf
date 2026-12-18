@@ -128,6 +128,7 @@
   /* chave de uma cota de distância (para o cadeado de cada cota) */
   MC.cotaKey = function (d) {
     if (!d) return null;
+    if (d.act === 'ceil') return 'c:' + d.id;
     if (d.act === 'size') return 's:' + d.id + ':' + d.k;
     if (d.act === 'pos') return 'p:' + d.id + ':' + d.k;
     if (d.act === 'gap') return 'g:' + [d.a, d.b].sort().join('|') + ':' + d.axis;
