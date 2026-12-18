@@ -4,7 +4,7 @@
   var MC = window.MC, S = 0.01;
   var V = MC.view = {};
   var el, renderer, scene, camera, wall, floor, grid, raycaster, groups = {};
-  var mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
+  var moveOn = true, mods = [], infos = {}, selId = null, cb = {}, paredeDir = 0, ok = false;
   var cam = { th: 0.42, ph: 1.28, dist: 20, tx: 0, ty: 10, tz: 3 };
   var userCam = false, texCache = {}, ptrs = {}, gesture = null, ro, room = null, roomGroup = null;
 
@@ -123,6 +123,14 @@
         if (pc.type === 'frente') addHandle(mesh, pc, pc.handle === 'porta' ? m.puxPorta : m.puxGaveta);
         g.add(mesh);
       });
+      if (selected) {
+        var bb = new THREE.Box3().setFromObject(g), sz = new THREE.Vector3(), ct = new THREE.Vector3();
+        bb.getSize(sz); bb.getCenter(ct);
+        var ol = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(sz.x + 0.06, sz.y + 0.06, sz.z + 0.06)), new THREE.LineBasicMaterial({ color: 0xe8780a, depthTest: false, transparent: true }));
+        ol.position.copy(ct); g.add(ol);
+        ol.renderOrder = 999; ol.userData.outline = true;
+        ol.raycast = function () {};
+      }
       placeGroup(g, m, info);
       scene.add(g); groups[m.id] = g;
     });
@@ -191,6 +199,7 @@
     cam.dist = size * 1.35 + 5;
     cam.tx = (b.x / 2) * S; cam.ty = b.y * S * 0.45; cam.tz = 3;
   }
+  V.setMove = function (on) { moveOn = !!on; };
   V.resetCamera = function () { userCam = false; cam.th = 0.42; cam.ph = 1.28; fit(); };
 
   /* ---------- câmera ---------- */
@@ -255,7 +264,7 @@
     }
     if (ids.length > 2) return;
     var hit = pick(e);
-    if (hit && hit === selId) {
+    if (moveOn && hit && hit === selId) {
       var m = modById(hit), info = infos[hit], p0 = planeHit(e, m, info);
       if (p0) { gesture = { type: 'move', id: hit, p0: p0, x0: m.x, y0: m.y, last: null }; return; }
     }
@@ -290,7 +299,7 @@
     var p = ptrs[e.pointerId]; delete ptrs[e.pointerId];
     var left = Object.keys(ptrs).length;
     if (gesture && gesture.type === 'move' && left === 0) { if (cb.move) cb.move(gesture.id, modById(gesture.id).x, modById(gesture.id).y, true); }
-    else if (gesture && gesture.type === 'orbit' && p && !p.moved && left === 0) { if (cb.select) cb.select(gesture.hit); }
+    else if (gesture && gesture.type === 'orbit' && p && !p.moved && left === 0) { if (cb.select) cb.select(gesture.hit || null); }
     if (left === 0) gesture = null;
     else if (gesture && gesture.type === 'pinch') gesture = null;
   }

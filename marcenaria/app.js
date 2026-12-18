@@ -460,6 +460,12 @@
     onField(e, true);
   });
   $('#btnReset').addEventListener('click', function () { V.resetCamera(); });
+  $('#btnMove').addEventListener('click', function () {
+    var on = this.getAttribute('aria-pressed') !== 'true';
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.textContent = on ? 'Mover módulo selecionado: ligado' : 'Mover módulo selecionado: desligado';
+    V.setMove(on);
+  });
 
   /* ---------- início ---------- */
   load();
