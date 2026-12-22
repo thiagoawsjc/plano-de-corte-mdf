@@ -26,7 +26,6 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
 h2 { margin: 0 0 10px; font-size: 13px; font-family: var(--mono); font-weight: 500; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 h3 { margin: 14px 0 6px; font-size: 15px; }
 .sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-.topr { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .lnk { color: var(--muted); font-size: 13px; }
 nav { display: flex; gap: 4px; overflow-x: auto; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; }
 nav button { flex: 1 0 auto; border: 0; background: none; color: var(--muted); font: 600 14px var(--font); padding: 10px 14px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
@@ -143,3 +142,14 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 .tqbox .tq.on { background: #8a5a2b; border: 2px solid #5a3a18; }
 .tqbox .tq-topo { grid-column: 2; grid-row: 1; } .tqbox .tq-esq { grid-column: 1; grid-row: 2; } .tqbox .tq-dir { grid-column: 3; grid-row: 2; } .tqbox .tq-base { grid-column: 2; grid-row: 3; }
 .tqbox .tqmid { grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #ece3d3; color: #6b5a44; font: 600 13px var(--font, sans-serif); }
+
+.hdr-r { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stage { height: min(62vh, 520px); height: min(62dvh, 520px); }
+@media (max-width: 760px) and (orientation: landscape) { .stage { height: calc(100dvh - 90px); } }
+@media (display-mode: fullscreen), (display-mode: standalone) { #btnFull { display: none; } .top { padding-top: 8px; } }
+
+.vbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vbar .btn { width: 100%; text-align: center; min-height: 44px; }
+@media (min-width: 761px) { .vbar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.vbar .btn[aria-pressed="true"] { background: #1f7a3a; color: #fff; border-color: #2fa653; }
+.vbar .btn[aria-pressed="false"] { background: #a82a2a; color: #fff; border-color: #d24444; }

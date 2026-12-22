@@ -771,14 +771,22 @@
   MC.cloud.init({ get: function () { return S; }, merge: merge });
 })();
 
-/* ---------- tela inteira (some onde o navegador não permite, como no iPhone) ---------- */
-(function(){
-  var b=document.getElementById('fsBtn'),d=document,r=d.documentElement;
-  var req=r.requestFullscreen||r.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;
-  if(!b||!req||!ex||!(d.fullscreenEnabled||d.webkitFullscreenEnabled))return;
-  function on(){return !!(d.fullscreenElement||d.webkitFullscreenElement)}
-  function lab(){b.textContent=on()?'✕ Sair da tela inteira':'⛶ Tela inteira'}
-  b.hidden=false;lab();
-  b.onclick=function(){var p=on()?ex.call(d):req.call(r);if(p&&p.catch)p.catch(function(){})};
-  d.addEventListener('fullscreenchange',lab);d.addEventListener('webkitfullscreenchange',lab);
+;(function(){
+  var b=document.getElementById('btnFull'); if(!b) return;
+  var el=document.documentElement, can=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!can){ b.textContent='Instalar na tela'; }
+  function on(){ return document.fullscreenElement||document.webkitFullscreenElement; }
+  b.addEventListener('click',function(){
+    if(!can){ alert('No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início". Aí o app abre em tela cheia.'); return; }
+    try{
+      if(on()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+      else{
+        var r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);
+        if(r&&r.catch) r.catch(function(){});
+        try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('any').catch(function(){}); }catch(e){}
+      }
+    }catch(e){}
+  });
+  function upd(){ if(can) b.textContent=on()?'Sair da tela cheia':'Tela cheia'; }
+  document.addEventListener('fullscreenchange',upd); document.addEventListener('webkitfullscreenchange',upd);
 })();
