@@ -287,6 +287,7 @@
     floor.scale.set((b.x + 500) * S, 1100 * S, 1);
     floor.position.set((b.x / 2) * S, -0.01, 550 * S);
     grid.position.set((b.x / 2) * S, 0.0, 6);
+    applyXray();
     if (!userCam) fit();
   };
   /* ---------- ambiente: piso, paredes e aberturas ---------- */
@@ -369,11 +370,38 @@
   }
   function sameWall(a, b) { return parOf(a) === parOf(b); }
   function fit() {
+    var box = new THREE.Box3(), any = false;
+    Object.keys(groups).forEach(function (k) { var g = groups[k]; g.updateMatrixWorld(true); box.expandByObject(g); any = true; });
+    if (any && isFinite(box.min.x) && !box.isEmpty()) {
+      var c = box.getCenter(new THREE.Vector3()), r = box.getBoundingSphere(new THREE.Sphere()).radius;
+      var asp = camera ? camera.aspect || 1 : 1, vf = (camera ? camera.fov : 34) * Math.PI / 180;
+      var hf = 2 * Math.atan(Math.tan(vf / 2) * asp), f = Math.min(vf, hf);
+      cam.dist = Math.max(3, r / Math.sin(f / 2) * 1.12);
+      cam.tx = c.x; cam.ty = c.y; cam.tz = c.z;
+      return;
+    }
     var b = bounds(), size = Math.max(b.x, Math.min(b.y, 2600) * 1.4) * S;
     cam.dist = size * 1.35 + 5;
     cam.tx = (b.x / 2) * S; cam.ty = b.y * S * 0.45; cam.tz = 3;
   }
   V.setDims = function (on) { dimsOn = !!on; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
+  var xrayOn = false;
+  function applyXray() {
+    Object.keys(groups).forEach(function (k) {
+      groups[k].traverse(function (o) {
+        if (!o.isMesh || (o.userData && o.userData.outline)) return;
+        if (xrayOn) {
+          if (!o.userData.m0) o.userData.m0 = o.material;
+          if (!o.userData.mx) {
+            var mk = function (m) { var c = m.clone(); c.transparent = true; c.opacity = 0.2; c.depthWrite = false; c.side = THREE.DoubleSide; return c; };
+            o.userData.mx = Array.isArray(o.userData.m0) ? o.userData.m0.map(mk) : mk(o.userData.m0);
+          }
+          o.material = o.userData.mx;
+        } else if (o.userData.m0) o.material = o.userData.m0;
+      });
+    });
+  }
+  V.setXray = function (on) { xrayOn = !!on; applyXray(); };
   V.setDoors = function (mode) { doorsMode = mode; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
   V.setPan = function (on) { panMode = !!on; };
   V.setMove = function (on) { moveOn = !!on; };
@@ -455,6 +483,7 @@
   }
   function mid(ids) { return { x: (ptrs[ids[0]].x + ptrs[ids[1]].x) / 2, y: (ptrs[ids[0]].y + ptrs[ids[1]].y) / 2 }; }
   function down(e) {
+    if (e.target && e.target.closest && e.target.closest('.sbtns')) return;
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     try { el.setPointerCapture(e.pointerId); } catch (x) {}
     var ids = Object.keys(ptrs);

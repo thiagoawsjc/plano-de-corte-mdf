@@ -6,7 +6,7 @@
   var selMod = null, D = null, screen = 'clientes', prevImg = '';
   var BR = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var NF = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
-  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200], tampLarg: [20, 300], tampSobra: [0, 100] };
+  var LIM = { W: [200, 3000], H: [150, 2700], D: [100, 800], portas: [0, 6], gavetas: [0, 8], prateleiras: [0, 10], x: [0, 20000], y: [0, 2600], hb: [0, 300], W2: [400, 3000], fechRecuo: [0, 200], tampLarg: [20, 300], tampSobra: [0, 100], gavLarg: [0, 3000], folga: [0, 10] };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -129,10 +129,10 @@
     var lista = S.clientes.length ? S.clientes.map(function (x) {
       var n = S.projetos.filter(function (p) { return p.clienteId === x.id; }).length;
       return '<div class="item' + (c && c.id === x.id ? ' on' : '') + '" data-act="cli-sel" data-id="' + x.id + '"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.tel || x.email || 'sem contato') + '</small></div><small>' + n + (n === 1 ? ' projeto' : ' projetos') + '</small></div>';
-    }).join('') : '<p class="help">Nenhum cliente ainda. Preencha o formulário e toque em Salvar cliente.</p>';
+    }).join('') : '<p class="help keep">Nenhum cliente ainda. Preencha o formulário e toque em Salvar cliente.</p>';
     var projs = c ? '<div class="card"><h2>Projetos de ' + esc(c.nome) + '</h2><div class="list">' + (ps.map(function (p) {
       return '<div class="item' + (S.sel.p === p.id ? ' on' : '') + '" data-act="proj-sel" data-id="' + p.id + '"><div><b>' + esc(p.nome) + '</b><small>' + p.modulos.length + ' módulo(s)</small></div><button class="btn del sm" data-act="proj-del" data-id="' + p.id + '">Excluir</button></div>';
-    }).join('') || '<p class="help">Este cliente ainda não tem projeto.</p>') + '</div><div class="bar"><input id="pn" type="text" placeholder="Nome do projeto (ex.: Cozinha)" style="max-width:320px"><button class="btn sm" data-act="proj-new">Criar projeto</button></div></div>' : '';
+    }).join('') || '<p class="help keep">Este cliente ainda não tem projeto.</p>') + '</div><div class="bar"><input id="pn" type="text" placeholder="Nome do projeto (ex.: Cozinha)" style="max-width:320px"><button class="btn sm" data-act="proj-new">Criar projeto</button></div></div>' : '';
     $('#s-clientes').innerHTML = '<div class="cols"><div><div class="card"><h2>' + (c ? 'Editar cliente' : 'Novo cliente') + '</h2>' +
       '<div class="grid"><label class="f">Nome<input id="cf-nome" type="text" value="' + esc(c ? c.nome : '') + '"></label>' +
       '<label class="f">Telefone<input id="cf-tel" type="tel" inputmode="tel" value="' + esc(c ? c.tel : '') + '"></label>' +
@@ -162,7 +162,9 @@
     var p = proj();
     $('#noProj').hidden = !!p; $('#modWrap').hidden = !p;
     if (!p) { needProj('#noProj'); $('#noProj').hidden = false; return; }
-    $('#presetBar').innerHTML = PRESET_ORDER.map(function (x) { return '<button class="chip" data-act="preset" data-t="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('');
+    var keepT = ($('#presetSel') || {}).value;
+    $('#presetBar').innerHTML = '<select id="presetSel" aria-label="Tipo de módulo">' + PRESET_ORDER.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('') + '</select><button class="btn" id="presetAdd" data-act="preset-add" type="button">+ Adicionar</button>';
+    if (keepT) $('#presetSel').value = keepT;
     derive(); refresh3D(); renderChips(); renderForm(); renderAmb(); renderPad();
     setTimeout(V.resize, 30);
   }
@@ -172,7 +174,7 @@
     var bad = {}; D.over.forEach(function (o) { bad[o[0].id] = 1; bad[o[1].id] = 1; });
     $('#modChips').innerHTML = p.modulos.map(function (m) {
       return '<button class="chip' + (m.id === selMod ? ' on' : '') + (bad[m.id] ? ' bad' : '') + '" data-act="mod-sel" data-id="' + m.id + '">' + esc(m.nome) + '</button>';
-    }).join('') || '<span class="help">Toque em um tipo acima para adicionar o primeiro módulo.</span>';
+    }).join('') || '<span class="help keep">Toque em um tipo acima para adicionar o primeiro módulo.</span>';
     var w = $('#warn');
     var msgs = [];
     if (D.over.length) msgs.push('Módulos sobrepostos: ' + D.over.map(function (o) { return o[0].nome + ' e ' + o[1].nome; }).join('; ') + '. Mova um deles.');
@@ -181,7 +183,7 @@
   }
   function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
   function numF(k, label, m, extra) {
-    return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + LIM[k][0] + '" max="' + LIM[k][1] + '" data-k="' + k + '" value="' + m[k] + '"' + (extra || '') + '></label>';
+    return '<label class="f">' + label + '<input type="number" inputmode="numeric" step="1" min="' + LIM[k][0] + '" max="' + LIM[k][1] + '" data-k="' + k + '" value="' + (m[k] == null ? 0 : m[k]) + '"' + (extra || '') + '></label>';
   }
   function pickers(m, kind, key) {
     var cur = m[key];
@@ -198,15 +200,15 @@
   }
   function renderForm() {
     var m = curMod(), f = $('#modForm');
-    if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
+    if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help keep">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
     f.innerHTML = '<h2>Módulo selecionado</h2>' +
       '<div class="bar"><button class="btn sec sm" data-act="sec-min" title="Minimizar tudo" aria-label="Minimizar tudo" style="min-width:44px;font-size:20px;line-height:1">−</button><button class="btn sec sm" data-act="sec-max" title="Abrir tudo" aria-label="Abrir tudo" style="min-width:44px;font-size:20px;line-height:1">+</button></div>' +
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
       '<h3>Medidas em milímetros</h3><div class="grid col1">' + numF('W', 'Largura total (mm)', m) + numF('H', 'Altura total (mm)', m) + numF('D', 'Profundidade (mm)', m) + '</div>' +
       '<h3>Posição na parede</h3><div class="grid col1"><label class="f">Parede de referência (o fundo do módulo encosta nela)<select data-k="parede">' + opts([['fundo', 'Parede do fundo'], ['esq', 'Parede da esquerda'], ['dir', 'Parede da direita']], m.parede || 'fundo') + '</select></label>' + numF('x', (m.parede || 'fundo') === 'fundo' ? 'Distância da parede esquerda (mm)' : 'Distância da parede do fundo (mm)', m) + numF('y', 'Altura do chão (mm)', m) + '</div>' +
       '<label class="ck"><input type="checkbox" data-k="lock"' + (m.lock ? ' checked' : '') + '> Travar a posição (cadeado)</label><p class="help">Travado, este módulo não se move: ao mudar uma cota entre dois módulos, só o que estiver sem cadeado se mexe.</p>' +
-      (MC.isCanto(m) ? '<h3>Canto</h3><div class="grid col1">' + numF('W2', 'Lado B: comprimento na parede ao lado (mm)', m) + '<label class="f">Lado em que o canto abre<select data-k="lado">' + opts([['esq', 'Canto na parede da esquerda'], ['dir', 'Canto na parede da direita']], m.lado) + '</select></label></div><p class="help">Largura é o comprimento do lado de frente; o Lado B vai para a frente, em L. Cada lado leva uma porta.</p><h3>Prateleiras</h3><div class="grid col1">' + numF('prateleiras', 'Prateleiras', m) + '</div>'
-        : '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + '</div>') +
+      (MC.isCanto(m) ? '<h3>Canto</h3><div class="grid col1">' + numF('W2', 'Lado B: comprimento na parede ao lado (mm)', m) + numF('folga', 'Espaçamento entre portas (mm)', m) + '<label class="f">Lado em que o canto abre<select data-k="lado">' + opts([['esq', 'Canto na parede da esquerda'], ['dir', 'Canto na parede da direita']], m.lado) + '</select></label></div><p class="help">Largura é o comprimento do lado de frente; o Lado B vai para a frente, em L. Cada lado leva uma porta.</p><h3>Prateleiras</h3><div class="grid col1">' + numF('prateleiras', 'Prateleiras', m) + '</div>'
+        : '<h3>Portas, gavetas e prateleiras</h3><div class="grid col1">' + numF('portas', 'Portas', m) + numF('gavetas', 'Gavetas', m) + numF('prateleiras', 'Prateleiras', m) + numF('folga', 'Espaçamento entre portas e frentes (mm)', m) + ((m.portas > 0 && m.gavetas > 0) ? numF('gavLarg', 'Largura das gavetas (mm), 0 = metade', m) : '') + '</div>') +
       '<label class="f">Portas deste módulo no 3D<select data-k="portasVer">' + opts([['geral', 'Seguir o botão geral (lá em cima)'], ['closed', 'Fechadas'], ['open', 'Abertas'], ['hidden', 'Ocultar portas e frentes']], m.portasVer || 'geral') + '</select></label>' +
       '<h3>Construção</h3><div class="grid">' +
       '<label class="f">Estrutura<select data-k="construcao">' + opts([['laterais-fora', 'Laterais por fora'], ['base-fora', 'Base e tampo por fora']], m.construcao) + '</select></label>' +
@@ -257,6 +259,10 @@
     var t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     var m = curMod(); if (!m || screen !== 'modulos') return;
     e.preventDefault();
+    if (window.confirm('Apagar de verdade o módulo "' + m.nome + '"?')) { var p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== m.id; }); selMod = null; after(true); toast('Módulo apagado'); }
+  });
+  $('#btnDelSel').addEventListener('click', function () {
+    var m = curMod(); if (!m) { toast('Selecione um módulo primeiro'); return; }
     if (window.confirm('Apagar de verdade o módulo "' + m.nome + '"?')) { var p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== m.id; }); selMod = null; after(true); toast('Módulo apagado'); }
   });
   document.addEventListener('toggle', function (e) {
@@ -474,11 +480,13 @@
       '<label class="f">Largura do tamponamento em sarrafo (mm)<input type="number" inputmode="numeric" min="20" max="300" data-pd="tampLarg" value="' + (d.tampLarg || 60) + '"></label>' +
       '<label class="f">Sobra do tamponamento para a frente (mm)<input type="number" inputmode="numeric" min="0" max="100" data-pd="tampSobra" value="' + (d.tampSobra || 0) + '"></label>' +
       '<label class="f">Recuo do roda-teto, da frente para trás (mm)<input type="number" inputmode="numeric" min="0" max="200" data-pd="fechRecuo" value="' + (d.fechRecuo || 0) + '"></label>' +
+      '<label class="f">Espaçamento entre portas e frentes (mm)<input type="number" inputmode="numeric" min="0" max="10" data-pd="folga" value="' + (d.folga == null ? 3 : d.folga) + '"></label>' +
+      '<label class="f">Largura das gavetas (mm), 0 = metade<input type="number" inputmode="numeric" min="0" max="3000" data-pd="gavLarg" value="' + (d.gavLarg || 0) + '"></label>' +
       '</div><div class="bar"><button class="btn sec sm" data-act="pad-all">Aplicar a todos os módulos que já existem</button></div></div>';
     box.open = open;
   }
   function padApply(m, d) {
-    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'tampSobra', 'fechRecuo'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
+    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'tampSobra', 'fechRecuo', 'folga', 'gavLarg'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
   }
   function ambAfter(re) { touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt(); if (re) renderAmb(); }
   function ambSet(t, isChange) {
@@ -570,7 +578,7 @@
         return '<div class="abx"><label class="f">Nome<input type="text" data-fc="' + k + '|nome" value="' + esc(f.nome) + '"></label><div class="grid">' +
           '<label class="f">Peças na caixa<input type="number" inputmode="numeric" min="1" step="1" data-fc="' + k + '|qtd" value="' + f.qtd + '"></label>' +
           '<label class="f">Preço da caixa (R$)<input type="number" inputmode="decimal" min="0" step="0.01" data-fc="' + k + '|preco" value="' + f.preco + '"></label></div>' +
-          '<p class="help">Usado em: ' + esc(c.fixUso[k] || '') + ' · cada peça sai por ' + BR.format(un) + ' · no projeto: ' + (B.fix[k] || 0) + ' un</p>' +
+          '<p class="help keep">Usado em: ' + esc(c.fixUso[k] || '') + ' · cada peça sai por ' + BR.format(un) + ' · no projeto: ' + (B.fix[k] || 0) + ' un</p>' +
           '<button class="btn del sm" data-act="fix-del" data-id="' + k + '">Remover (não uso)</button></div>';
       }).join('') +
       (Object.keys(c.fixOff).filter(function (k) { return c.fixOff[k]; }).length ? '<div class="bar"><select id="fixAddSel">' + Object.keys(c.fixOff).filter(function (k) { return c.fixOff[k]; }).map(function (k) { return '<option value="' + k + '">' + esc(c.fixCad[k].nome) + '</option>'; }).join('') + '</select><button class="btn sec sm" data-act="fix-add">Adicionar de volta</button></div>' : '') + '</div>' +
@@ -653,6 +661,7 @@
     else if (a === 'proj-sel') { S.sel.p = id; selMod = null; save(); go('modulos'); }
     else if (a === 'proj-del') { e.stopPropagation(); arm(b, 'Confirmar', function () { S.del[id] = Date.now(); S.projetos = S.projetos.filter(function (x) { return x.id !== id; }); if (S.sel.p === id) S.sel.p = null; save(); renderClientes(); renderCtx(); }); }
     else if (a === 'preset') addModule(b.getAttribute('data-t'));
+    else if (a === 'preset-add') { addModule($('#presetSel').value); $('#addPop').hidden = true; }
     else if (a === 'mod-sel') selectMod(id);
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
     else if (a === 'tamp-lado') {
@@ -698,7 +707,7 @@
     var p = proj(); if (!p) return;
     if ((k = t.getAttribute('data-pd'))) {
       var dd = p.padrao = p.padrao || {}, pv = t.value;
-      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : k === 'tampSobra' ? [0, 100] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
+      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : k === 'tampSobra' ? [0, 100] : k === 'folga' ? [0, 10] : k === 'gavLarg' ? [0, 3000] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
       dd[k] = pv; if (isChange) { touchP(); save(); } return;
     }
     if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }
@@ -725,24 +734,23 @@
   $('#btnDims').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Cotas de distância: ligadas' : 'Cotas de distância: desligadas';
     V.setDims(on);
   });
   var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;
-  $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; $('#cfgBox').hidden = false; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#btnDoors').addEventListener('click', function () {
-    doorsI = (doorsI + 1) % DOORS.length; this.textContent = DOORS[doorsI][1]; V.setDoors(DOORS[doorsI][0]);
+    doorsI = (doorsI + 1) % DOORS.length; this.title = DOORS[doorsI][1]; this.setAttribute('aria-label', DOORS[doorsI][1]);
+    var P = ['<rect x="6" y="3" width="12" height="18" rx="1.5"/><circle cx="15" cy="12" r="1"/>', '<path d="M6 3h8l4 3v15H6z"/><path d="M14 3v18" /><path d="M14 8l3-1.5" opacity=".0"/>', '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" opacity=".0"/><rect x="6" y="3" width="12" height="18" rx="1.5" stroke-dasharray="3 3"/>'];
+    this.firstElementChild.innerHTML = P[doorsI]; V.setDoors(DOORS[doorsI][0]);
   });
   $('#btnPan').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Dedo: deslocar a vista' : 'Dedo: girar a vista';
     V.setPan(on);
   });
   $('#btnMove').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Mover módulo selecionado: ligado' : 'Mover módulo selecionado: desligado';
     V.setMove(on);
   });
 
@@ -774,7 +782,7 @@
 ;(function(){
   var b=document.getElementById('btnFull'); if(!b) return;
   var el=document.documentElement, can=el.requestFullscreen||el.webkitRequestFullscreen;
-  if(!can){ b.textContent='Instalar na tela'; }
+  if(!can){ b.title='Instalar na tela'; }
   function on(){ return document.fullscreenElement||document.webkitFullscreenElement; }
   b.addEventListener('click',function(){
     if(!can){ alert('No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início". Aí o app abre em tela cheia.'); return; }
@@ -787,6 +795,42 @@
       }
     }catch(e){}
   });
-  function upd(){ if(can) b.textContent=on()?'Sair da tela cheia':'Tela cheia'; }
+  function upd(){ if(can) b.title=on()?'Sair da tela cheia':'Tela cheia'; }
   document.addEventListener('fullscreenchange',upd); document.addEventListener('webkitfullscreenchange',upd);
 })();
+
+;(function(){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+  var ev=null,b=document.getElementById('btnInst');
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;if(b)b.hidden=false;});
+  window.addEventListener('appinstalled',function(){if(b)b.hidden=true;});
+  if(b)b.addEventListener('click',function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;b.hidden=true;});});
+})();
+
+;(function(){
+  var st=document.getElementById('stage'), b=document.getElementById('btnStageFull'); if(!st||!b) return;
+  var IN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>', OUT=b.innerHTML, full=false;
+  function nat(){ return document.fullscreenElement||document.webkitFullscreenElement; }
+  function set(on){
+    full=on; st.classList.toggle('stage-full',on); document.body.classList.toggle('noscroll',on);
+    b.innerHTML=on?IN:OUT; b.setAttribute('aria-label',on?'Sair da tela inteira':'Tela inteira do 3D');
+    setTimeout(function(){ try{ window.MC&&MC.View3d&&MC.View3d.resize&&MC.View3d.resize(); }catch(e){} window.dispatchEvent(new Event('resize')); },60);
+  }
+  b.addEventListener('click',function(){
+    if(!full){ set(true); try{ var r=(st.requestFullscreen||st.webkitRequestFullscreen); if(r){ var p=r.call(st); if(p&&p.catch)p.catch(function(){}); } }catch(e){} }
+    else { try{ if(nat()) (document.exitFullscreen||document.webkitExitFullscreen).call(document); }catch(e){} set(false); }
+  });
+  function chg(){ if(full&&!nat()&&st.dataset.nat==='1'){ st.dataset.nat=''; set(false); } else if(nat()) st.dataset.nat='1'; }
+  document.addEventListener('fullscreenchange',chg); document.addEventListener('webkitfullscreenchange',chg);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&full) set(false); });
+})();
+
+;(function(){
+  var ad=document.getElementById('btnAddIcon'), cf=document.getElementById('btnCfg');
+  if(ad) ad.addEventListener('click',function(){ var p=document.getElementById('addPop'); p.hidden=!p.hidden; });
+  if(cf) cf.addEventListener('click',function(){ var p=document.getElementById('cfgBox'); p.hidden=!p.hidden; });
+})();
+
+;(function(){ var b=document.getElementById('btnAcct'), a=document.getElementById('acct'); if(b&&a) b.addEventListener('click',function(){ a.classList.toggle('show'); }); })();
+
+;(function(){ var b=document.getElementById('btnXray'); if(!b) return; b.addEventListener('click',function(){ var on=this.getAttribute('aria-pressed')!=='true'; this.setAttribute('aria-pressed',on?'true':'false'); MC.view.setXray(on); }); })();

@@ -153,3 +153,85 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 @media (min-width: 761px) { .vbar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .vbar .btn[aria-pressed="true"] { background: #1f7a3a; color: #fff; border-color: #2fa653; }
 .vbar .btn[aria-pressed="false"] { background: #a82a2a; color: #fff; border-color: #d24444; }
+.vbar .btn.del { background: #5a1f1f; color: #fff; border: 1px solid #a82a2a; }
+#presetBar { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; width: 100%; max-width: 520px; }
+#presetBar .chip { width: 100%; text-align: left; border-radius: 10px; padding: 12px 14px; min-height: 44px; }
+#presetBar { flex-direction: row; flex-wrap: wrap; align-items: center; max-width: none; }
+#presetBar select { flex: 1 1 200px; min-width: 0; min-height: 44px; font-size: 16px; }
+#presetBar .btn { flex: 0 0 auto; min-height: 44px; }
+
+/* vista 3D: lista compacta com chaves liga/desliga */
+.vbar { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.vbar .btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; font: 600 14px var(--font); text-align: left; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+.vbar .btn[aria-pressed="true"], .vbar .btn[aria-pressed="false"] { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.vbar .btn[aria-pressed]::after { content: ""; flex: 0 0 42px; height: 24px; border-radius: 12px; transition: background .15s; }
+.vbar .btn[aria-pressed="true"]::after { background: radial-gradient(circle at 31px 50%, #fff 9px, transparent 10px), #1f9a4a; }
+.vbar .btn[aria-pressed="false"]::after { background: radial-gradient(circle at 11px 50%, #fff 9px, transparent 10px), #c23a3a; }
+.vbar .btn.del { background: var(--surface); color: #b3261e; border-color: var(--line); justify-content: flex-start; }
+
+/* ===== compacto e minimalista ===== */
+body { font-size: 14px; line-height: 1.35; padding-bottom: 28px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+.top { padding: 8px 0 4px; }
+h1 { font-size: 19px; }
+h2 { margin: 0 0 6px; font-size: 11px; }
+h3 { margin: 10px 0 4px; font-size: 14px; }
+.sub { font-size: 12px; }
+.acctrow { margin: 0 0 6px; gap: 4px 8px; }
+nav { padding: 3px; margin-bottom: 8px; border-radius: 10px; }
+nav button { padding: 7px 11px; font-size: 13px; }
+.card { padding: 10px; margin-bottom: 8px; border-radius: 10px; box-shadow: none; }
+.bar { gap: 6px 8px; margin: 6px 0; }
+.btn { padding: 8px 13px; font-size: 13px; border-radius: 8px; }
+.btn.sm { padding: 5px 10px; font-size: 12px; }
+.chip { padding: 5px 10px; font-size: 12px; }
+.grid { gap: 6px 8px; }
+.f { font-size: 11px; gap: 2px; }
+input[type=text], input[type=number], input[type=email], input[type=tel], select, textarea { font-size: 14px; padding: 6px 8px; border-radius: 7px; }
+#presetBar select, #presetBar .btn { min-height: 36px; }
+input[type=checkbox] { width: 17px; height: 17px; }
+.ck { font-size: 13px; gap: 6px; }
+.help { font-size: 11px; margin: 2px 0 0; }
+details.amb { margin: 4px 0; border-radius: 8px; }
+details.amb > summary { padding: 7px 10px; font-size: 13px; }
+.ambin { padding: 0 10px 8px; }
+details.mdet { padding: 0 0 2px; margin-top: 4px; }
+details.mdet > summary { font-size: 13px; padding: 7px 0; }
+details.mdet[open] > summary { padding-bottom: 4px; }
+.vbar { gap: 3px; margin: 6px 0; }
+.vbar .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+.vbar .btn[aria-pressed]::after { flex-basis: 36px; height: 20px; border-radius: 10px; }
+.vbar .btn[aria-pressed="true"]::after { background: radial-gradient(circle at 26px 50%, #fff 7.5px, transparent 8.5px), #1f9a4a; }
+.vbar .btn[aria-pressed="false"]::after { background: radial-gradient(circle at 10px 50%, #fff 7.5px, transparent 8.5px), #c23a3a; }
+.stage { height: min(54dvh, 460px); }
+.item { padding: 8px 10px; }
+
+.sbtns { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 6px; }
+.sbtn { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #c23a3a; background: rgba(255,252,246,.85); color: #c23a3a; cursor: pointer; backdrop-filter: blur(3px); }
+.sbtn[aria-pressed="true"] { border-color: #1f9a4a; color: #1f9a4a; background: rgba(255,252,246,.92); }
+
+.help { display: none; }
+.help.keep { display: block; }
+.stage .hint { display: none; }
+
+.stage.stage-full { position: fixed; inset: 0; z-index: 1000; height: 100dvh; width: 100vw; border-radius: 0; }
+.stage.stage-full .sbtns { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
+body.noscroll { overflow: hidden; }
+
+.tbar { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.tb { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+.tb.add { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tb.del { color: #b3261e; }
+#addPop, #cfgBox { margin: 0 0 8px; }
+#addPop[hidden], #cfgBox[hidden] { display: none; }
+
+/* cabecalho limpo */
+.top { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 6px 0 6px; }
+.ttl { min-width: 0; display: flex; flex-direction: column; }
+.ttl h1 { font-size: 17px; line-height: 1.1; }
+.ttl .sub { margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hdr-r { display: flex; gap: 6px; flex: 0 0 auto; }
+.hb { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+.hb[hidden] { display: none; }
+#acct { display: none; }
+#acct.show { display: flex; margin: 0 0 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+#acct[hidden] { display: none; }
