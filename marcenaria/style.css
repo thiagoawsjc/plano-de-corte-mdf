@@ -154,3 +154,12 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 #presetBar { flex-direction: row; flex-wrap: wrap; align-items: center; max-width: none; }
 #presetBar select { flex: 1 1 200px; min-width: 0; min-height: 44px; font-size: 16px; }
 #presetBar .btn { flex: 0 0 auto; min-height: 44px; }
+
+/* vista 3D: lista compacta com chaves liga/desliga */
+.vbar { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.vbar .btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; font: 600 14px var(--font); text-align: left; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; }
+.vbar .btn[aria-pressed="true"], .vbar .btn[aria-pressed="false"] { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.vbar .btn[aria-pressed]::after { content: ""; flex: 0 0 42px; height: 24px; border-radius: 12px; transition: background .15s; }
+.vbar .btn[aria-pressed="true"]::after { background: radial-gradient(circle at 31px 50%, #fff 9px, transparent 10px), #1f9a4a; }
+.vbar .btn[aria-pressed="false"]::after { background: radial-gradient(circle at 11px 50%, #fff 9px, transparent 10px), #c23a3a; }
+.vbar .btn.del { background: var(--surface); color: #b3261e; border-color: var(--line); justify-content: flex-start; }

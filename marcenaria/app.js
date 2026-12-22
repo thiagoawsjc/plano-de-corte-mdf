@@ -732,7 +732,6 @@
   $('#btnDims').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Cotas de distância: ligadas' : 'Cotas de distância: desligadas';
     V.setDims(on);
   });
   var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;
@@ -743,13 +742,11 @@
   $('#btnPan').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Dedo: deslocar a vista' : 'Dedo: girar a vista';
     V.setPan(on);
   });
   $('#btnMove').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
     this.setAttribute('aria-pressed', on ? 'true' : 'false');
-    this.textContent = on ? 'Mover módulo selecionado: ligado' : 'Mover módulo selecionado: desligado';
     V.setMove(on);
   });
 
