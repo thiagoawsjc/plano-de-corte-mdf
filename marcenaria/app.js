@@ -659,7 +659,7 @@
     else if (a === 'proj-sel') { S.sel.p = id; selMod = null; save(); go('modulos'); }
     else if (a === 'proj-del') { e.stopPropagation(); arm(b, 'Confirmar', function () { S.del[id] = Date.now(); S.projetos = S.projetos.filter(function (x) { return x.id !== id; }); if (S.sel.p === id) S.sel.p = null; save(); renderClientes(); renderCtx(); }); }
     else if (a === 'preset') addModule(b.getAttribute('data-t'));
-    else if (a === 'preset-add') addModule($('#presetSel').value);
+    else if (a === 'preset-add') { addModule($('#presetSel').value); $('#addPop').hidden = true; }
     else if (a === 'mod-sel') selectMod(id);
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
     else if (a === 'tamp-lado') {
@@ -735,7 +735,7 @@
     V.setDims(on);
   });
   var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;
-  $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; $('#cfgBox').open = true; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; $('#cfgBox').hidden = false; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#btnDoors').addEventListener('click', function () {
     doorsI = (doorsI + 1) % DOORS.length; this.textContent = DOORS[doorsI][1]; V.setDoors(DOORS[doorsI][0]);
   });
@@ -819,4 +819,10 @@
   function chg(){ if(full&&!nat()&&st.dataset.nat==='1'){ st.dataset.nat=''; set(false); } else if(nat()) st.dataset.nat='1'; }
   document.addEventListener('fullscreenchange',chg); document.addEventListener('webkitfullscreenchange',chg);
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&full) set(false); });
+})();
+
+;(function(){
+  var ad=document.getElementById('btnAddIcon'), cf=document.getElementById('btnCfg');
+  if(ad) ad.addEventListener('click',function(){ var p=document.getElementById('addPop'); p.hidden=!p.hidden; });
+  if(cf) cf.addEventListener('click',function(){ var p=document.getElementById('cfgBox'); p.hidden=!p.hidden; });
 })();
