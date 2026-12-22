@@ -218,3 +218,15 @@ body.noscroll { overflow: hidden; }
 .tb.del { color: #b3261e; }
 #addPop, #cfgBox { margin: 0 0 8px; }
 #addPop[hidden], #cfgBox[hidden] { display: none; }
+
+/* cabecalho limpo */
+.top { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 6px 0 6px; }
+.ttl { min-width: 0; display: flex; flex-direction: column; }
+.ttl h1 { font-size: 17px; line-height: 1.1; }
+.ttl .sub { margin: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hdr-r { display: flex; gap: 6px; flex: 0 0 auto; }
+.hb { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line); background: var(--chip); color: var(--ink); cursor: pointer; }
+.hb[hidden] { display: none; }
+#acct { display: none; }
+#acct.show { display: flex; margin: 0 0 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+#acct[hidden] { display: none; }

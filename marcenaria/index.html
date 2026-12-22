@@ -17,13 +17,14 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <div>
-      <h1>Marcenaria 3D</h1>
-      <p class="sub" id="ctx">Nenhum cliente selecionado</p>
-    </div>
-    <span class="hdr-r"><button class="btn sm" id="btnInst" type="button" hidden>Instalar app</button><button class="btn sec sm" id="btnFull" type="button">Tela cheia</button><a class="lnk" href="../">Plano de corte simples</a></span>
+    <div class="ttl"><h1>Marcenaria 3D</h1><span class="sub" id="ctx">Nenhum cliente selecionado</span></div>
+    <span class="hdr-r">
+      <button class="hb" id="btnInst" type="button" hidden aria-label="Instalar app" title="Instalar app"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+      <button class="hb" id="btnFull" type="button" aria-label="Tela cheia" title="Tela cheia"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+      <button class="hb" id="btnAcct" type="button" aria-label="Conta" title="Conta"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button>
+    </span>
   </header>
-  <div class="acctrow" id="acct"><p class="sub" id="acctTxt">Verificando sua conta…</p><button class="btn sm" id="loginBtn" type="button" hidden>Entrar com Google</button><button class="btn sec sm" id="logoutBtn" type="button" hidden>Sair</button></div>
+  <div class="acctrow" id="acct"><p class="sub" id="acctTxt">Verificando sua conta…</p><button class="btn sm" id="loginBtn" type="button" hidden>Entrar com Google</button><button class="btn sec sm" id="logoutBtn" type="button" hidden>Sair</button><a class="lnk" href="../">Plano de corte simples</a></div>
 
   <nav id="nav" aria-label="Telas">
     <button data-s="clientes" class="on">Clientes</button>
