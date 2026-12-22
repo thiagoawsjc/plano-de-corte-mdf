@@ -794,3 +794,11 @@
   function upd(){ if(can) b.textContent=on()?'Sair da tela cheia':'Tela cheia'; }
   document.addEventListener('fullscreenchange',upd); document.addEventListener('webkitfullscreenchange',upd);
 })();
+
+;(function(){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+  var ev=null,b=document.getElementById('btnInst');
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;if(b)b.hidden=false;});
+  window.addEventListener('appinstalled',function(){if(b)b.hidden=true;});
+  if(b)b.addEventListener('click',function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;b.hidden=true;});});
+})();
