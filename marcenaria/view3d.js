@@ -455,6 +455,7 @@
   }
   function mid(ids) { return { x: (ptrs[ids[0]].x + ptrs[ids[1]].x) / 2, y: (ptrs[ids[0]].y + ptrs[ids[1]].y) / 2 }; }
   function down(e) {
+    if (e.target && e.target.closest && e.target.closest('.sbtns')) return;
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
     try { el.setPointerCapture(e.pointerId); } catch (x) {}
     var ids = Object.keys(ptrs);

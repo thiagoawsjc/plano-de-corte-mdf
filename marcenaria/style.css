@@ -199,3 +199,7 @@ details.mdet[open] > summary { padding-bottom: 4px; }
 .vbar .btn[aria-pressed="false"]::after { background: radial-gradient(circle at 10px 50%, #fff 7.5px, transparent 8.5px), #c23a3a; }
 .stage { height: min(54dvh, 460px); }
 .item { padding: 8px 10px; }
+
+.sbtns { position: absolute; top: 8px; right: 8px; z-index: 5; display: flex; gap: 6px; }
+.sbtn { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #c23a3a; background: rgba(255,252,246,.85); color: #c23a3a; cursor: pointer; backdrop-filter: blur(3px); }
+.sbtn[aria-pressed="true"] { border-color: #1f9a4a; color: #1f9a4a; background: rgba(255,252,246,.92); }
