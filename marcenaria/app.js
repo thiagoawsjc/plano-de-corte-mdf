@@ -735,7 +735,7 @@
     V.setDims(on);
   });
   var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;
-  $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; $('#cfgBox').open = true; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#btnDoors').addEventListener('click', function () {
     doorsI = (doorsI + 1) % DOORS.length; this.textContent = DOORS[doorsI][1]; V.setDoors(DOORS[doorsI][0]);
   });
