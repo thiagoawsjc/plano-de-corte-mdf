@@ -79,7 +79,7 @@
     var p = MC.PRESETS[tipo];
     return {
       id: id, tipo: tipo, nome: p.nome + ' ' + n,
-      W: p.W, W2: p.W2 || 0, lado: 'esq', H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
+      W: p.W, W2: p.W2 || 0, gavLarg: 0, lado: 'esq', H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
       x: x, y: p.y,
       acab: 'carvalho',
       construcao: 'laterais-fora',         // ou 'base-fora'
@@ -286,8 +286,9 @@
     }
 
     var both = m.portas > 0 && m.gavetas > 0;
-    var dz1 = both ? dx : xr;                           // fim da zona das portas
-    var gz0 = both ? dx : xl;                           // início da zona das gavetas
+    var dv = dx; if (both && m.gavLarg > 0) dv = Math.max(xl + 200, Math.min(xr - 200, xr - m.gavLarg)); // divisória: gavetas à direita com a largura escolhida
+    var dz1 = both ? dv : xr;                           // fim da zona das portas
+    var gz0 = both ? dv : xl;                           // início da zona das gavetas
     if (both) {
       add('Divisória', 'carcaca', sD, inH, T, inH, sD, dx, hb + Hc / 2, sZ);
       joints.push(sD, sD);
@@ -295,7 +296,7 @@
 
     var shelfZone = m.portas > 0 || m.gavetas === 0;
     if (shelfZone && m.prateleiras > 0) {
-      var inL = xl + T, inR = both ? dx - T / 2 : xr - T;
+      var inL = xl + T, inR = both ? dv - T / 2 : xr - T;
       for (var s = 0; s < m.prateleiras; s++) {
         add('Prateleira ' + (s + 1), 'prateleira', inR - inL, sD, inR - inL, T, sD, (inL + inR) / 2, inY0 + (s + 1) * inH / (m.prateleiras + 1), sZ);
       }
