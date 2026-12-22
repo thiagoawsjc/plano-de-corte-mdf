@@ -142,3 +142,9 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 .stage { height: min(62vh, 520px); height: min(62dvh, 520px); }
 @media (max-width: 760px) and (orientation: landscape) { .stage { height: calc(100dvh - 90px); } }
 @media (display-mode: fullscreen), (display-mode: standalone) { #btnFull { display: none; } .top { padding-top: 8px; } }
+
+.vbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vbar .btn { width: 100%; text-align: center; min-height: 44px; }
+@media (min-width: 761px) { .vbar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.vbar .btn[aria-pressed="true"] { background: #1f7a3a; color: #fff; border-color: #2fa653; }
+.vbar .btn[aria-pressed="false"] { background: #a82a2a; color: #fff; border-color: #d24444; }
