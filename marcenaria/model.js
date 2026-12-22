@@ -125,12 +125,11 @@
   /* walls: { esq: há parede à esquerda (em x = 0), dir: posição x da parede da direita, 0 se não houver } */
   function resolveTampV(mode, m, side, all, walls) {
     if (!mode || mode === 'sem') return null;
-    if (side === 'topo') return 'sarrafo';   // em cima só vai sarrafo, qualquer que seja a opção marcada
     if (mode === 'chapa' || mode === 'sarrafo') return mode;
     var xOver = function (o) { return o.x < m.x + m.W - 20 && o.x + o.W > m.x + 20; };
     var cover;
     if (side === 'topo') {
-      cover = (walls.teto > 0 && Math.abs(m.y + m.H - walls.teto) <= 20) ||
+      cover = (walls.teto > 0 && Math.abs(m.y + m.H - walls.teto) <= 20) || (m.fechTeto && m.fechTeto !== 'sem') ||
         all.some(function (o) { return o.id !== m.id && xOver(o) && Math.abs(o.y - (m.y + m.H)) <= 20; });
     } else {
       cover = (m.y <= 20 && m.base === 'nenhum') ||
