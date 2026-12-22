@@ -514,7 +514,7 @@
 
   /* ---------- tela Plano de corte ---------- */
   function sheetSvg(sh, SW, SH) {
-    return '<svg viewBox="0 0 ' + SW + ' ' + SH + '" role="img">' + sh.items.map(function (it) {
+    return '<svg viewBox="0 0 ' + SW + ' ' + SH + '" role="img"><rect class="chapa" width="' + SW + '" height="' + SH + '"/>' + sh.items.map(function (it) {
       var big = it.w > 330 && it.h > 150, fs = Math.min(64, it.h * 0.3), nm = it.name.split(' · ').slice(1).join(' · ') || it.name;
       var mc = Math.max(4, Math.floor(it.w / (fs * 0.56))); if (nm.length > mc) nm = nm.slice(0, mc - 1) + '…';
       return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="' + hslCss(it.mi || 0) + '" stroke="#2b1d14" stroke-width="5"/>' +
