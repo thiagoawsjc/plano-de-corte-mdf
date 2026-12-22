@@ -162,7 +162,9 @@
     var p = proj();
     $('#noProj').hidden = !!p; $('#modWrap').hidden = !p;
     if (!p) { needProj('#noProj'); $('#noProj').hidden = false; return; }
-    $('#presetBar').innerHTML = PRESET_ORDER.map(function (x) { return '<button class="chip" data-act="preset" data-t="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('');
+    var keepT = ($('#presetSel') || {}).value;
+    $('#presetBar').innerHTML = '<select id="presetSel" aria-label="Tipo de módulo">' + PRESET_ORDER.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('') + '</select><button class="btn" id="presetAdd" data-act="preset-add" type="button">+ Adicionar</button>';
+    if (keepT) $('#presetSel').value = keepT;
     derive(); refresh3D(); renderChips(); renderForm(); renderAmb(); renderPad();
     setTimeout(V.resize, 30);
   }
@@ -657,6 +659,7 @@
     else if (a === 'proj-sel') { S.sel.p = id; selMod = null; save(); go('modulos'); }
     else if (a === 'proj-del') { e.stopPropagation(); arm(b, 'Confirmar', function () { S.del[id] = Date.now(); S.projetos = S.projetos.filter(function (x) { return x.id !== id; }); if (S.sel.p === id) S.sel.p = null; save(); renderClientes(); renderCtx(); }); }
     else if (a === 'preset') addModule(b.getAttribute('data-t'));
+    else if (a === 'preset-add') addModule($('#presetSel').value);
     else if (a === 'mod-sel') selectMod(id);
     else if (a === 'mod-dup') { m = curMod(); p = proj(); var c2 = clone(m); c2.id = uid(); c2.nome = m.nome + ' (cópia)'; c2.x = m.x + m.W; p.modulos.push(c2); selMod = c2.id; after(true); }
     else if (a === 'tamp-lado') {

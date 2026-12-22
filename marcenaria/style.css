@@ -151,3 +151,6 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 .vbar .btn.del { background: #5a1f1f; color: #fff; border: 1px solid #a82a2a; }
 #presetBar { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; width: 100%; max-width: 520px; }
 #presetBar .chip { width: 100%; text-align: left; border-radius: 10px; padding: 12px 14px; min-height: 44px; }
+#presetBar { flex-direction: row; flex-wrap: wrap; align-items: center; max-width: none; }
+#presetBar select { flex: 1 1 200px; min-width: 0; min-height: 44px; font-size: 16px; }
+#presetBar .btn { flex: 0 0 auto; min-height: 44px; }
