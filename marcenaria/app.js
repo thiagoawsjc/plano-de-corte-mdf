@@ -129,10 +129,10 @@
     var lista = S.clientes.length ? S.clientes.map(function (x) {
       var n = S.projetos.filter(function (p) { return p.clienteId === x.id; }).length;
       return '<div class="item' + (c && c.id === x.id ? ' on' : '') + '" data-act="cli-sel" data-id="' + x.id + '"><div><b>' + esc(x.nome) + '</b><small>' + esc(x.tel || x.email || 'sem contato') + '</small></div><small>' + n + (n === 1 ? ' projeto' : ' projetos') + '</small></div>';
-    }).join('') : '<p class="help">Nenhum cliente ainda. Preencha o formulário e toque em Salvar cliente.</p>';
+    }).join('') : '<p class="help keep">Nenhum cliente ainda. Preencha o formulário e toque em Salvar cliente.</p>';
     var projs = c ? '<div class="card"><h2>Projetos de ' + esc(c.nome) + '</h2><div class="list">' + (ps.map(function (p) {
       return '<div class="item' + (S.sel.p === p.id ? ' on' : '') + '" data-act="proj-sel" data-id="' + p.id + '"><div><b>' + esc(p.nome) + '</b><small>' + p.modulos.length + ' módulo(s)</small></div><button class="btn del sm" data-act="proj-del" data-id="' + p.id + '">Excluir</button></div>';
-    }).join('') || '<p class="help">Este cliente ainda não tem projeto.</p>') + '</div><div class="bar"><input id="pn" type="text" placeholder="Nome do projeto (ex.: Cozinha)" style="max-width:320px"><button class="btn sm" data-act="proj-new">Criar projeto</button></div></div>' : '';
+    }).join('') || '<p class="help keep">Este cliente ainda não tem projeto.</p>') + '</div><div class="bar"><input id="pn" type="text" placeholder="Nome do projeto (ex.: Cozinha)" style="max-width:320px"><button class="btn sm" data-act="proj-new">Criar projeto</button></div></div>' : '';
     $('#s-clientes').innerHTML = '<div class="cols"><div><div class="card"><h2>' + (c ? 'Editar cliente' : 'Novo cliente') + '</h2>' +
       '<div class="grid"><label class="f">Nome<input id="cf-nome" type="text" value="' + esc(c ? c.nome : '') + '"></label>' +
       '<label class="f">Telefone<input id="cf-tel" type="tel" inputmode="tel" value="' + esc(c ? c.tel : '') + '"></label>' +
@@ -174,7 +174,7 @@
     var bad = {}; D.over.forEach(function (o) { bad[o[0].id] = 1; bad[o[1].id] = 1; });
     $('#modChips').innerHTML = p.modulos.map(function (m) {
       return '<button class="chip' + (m.id === selMod ? ' on' : '') + (bad[m.id] ? ' bad' : '') + '" data-act="mod-sel" data-id="' + m.id + '">' + esc(m.nome) + '</button>';
-    }).join('') || '<span class="help">Toque em um tipo acima para adicionar o primeiro módulo.</span>';
+    }).join('') || '<span class="help keep">Toque em um tipo acima para adicionar o primeiro módulo.</span>';
     var w = $('#warn');
     var msgs = [];
     if (D.over.length) msgs.push('Módulos sobrepostos: ' + D.over.map(function (o) { return o[0].nome + ' e ' + o[1].nome; }).join('; ') + '. Mova um deles.');
@@ -200,7 +200,7 @@
   }
   function renderForm() {
     var m = curMod(), f = $('#modForm');
-    if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
+    if (!m) { f.innerHTML = '<h2>Módulo</h2><p class="help keep">Selecione um módulo no 3D ou nos botões acima para editar as medidas.</p>'; return; }
     f.innerHTML = '<h2>Módulo selecionado</h2>' +
       '<div class="bar"><button class="btn sec sm" data-act="sec-min" title="Minimizar tudo" aria-label="Minimizar tudo" style="min-width:44px;font-size:20px;line-height:1">−</button><button class="btn sec sm" data-act="sec-max" title="Abrir tudo" aria-label="Abrir tudo" style="min-width:44px;font-size:20px;line-height:1">+</button></div>' +
       '<label class="f">Nome<input type="text" data-k="nome" value="' + esc(m.nome) + '"></label>' +
@@ -576,7 +576,7 @@
         return '<div class="abx"><label class="f">Nome<input type="text" data-fc="' + k + '|nome" value="' + esc(f.nome) + '"></label><div class="grid">' +
           '<label class="f">Peças na caixa<input type="number" inputmode="numeric" min="1" step="1" data-fc="' + k + '|qtd" value="' + f.qtd + '"></label>' +
           '<label class="f">Preço da caixa (R$)<input type="number" inputmode="decimal" min="0" step="0.01" data-fc="' + k + '|preco" value="' + f.preco + '"></label></div>' +
-          '<p class="help">Usado em: ' + esc(c.fixUso[k] || '') + ' · cada peça sai por ' + BR.format(un) + ' · no projeto: ' + (B.fix[k] || 0) + ' un</p>' +
+          '<p class="help keep">Usado em: ' + esc(c.fixUso[k] || '') + ' · cada peça sai por ' + BR.format(un) + ' · no projeto: ' + (B.fix[k] || 0) + ' un</p>' +
           '<button class="btn del sm" data-act="fix-del" data-id="' + k + '">Remover (não uso)</button></div>';
       }).join('') +
       (Object.keys(c.fixOff).filter(function (k) { return c.fixOff[k]; }).length ? '<div class="bar"><select id="fixAddSel">' + Object.keys(c.fixOff).filter(function (k) { return c.fixOff[k]; }).map(function (k) { return '<option value="' + k + '">' + esc(c.fixCad[k].nome) + '</option>'; }).join('') + '</select><button class="btn sec sm" data-act="fix-add">Adicionar de volta</button></div>' : '') + '</div>' +
