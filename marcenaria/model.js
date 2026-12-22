@@ -382,11 +382,11 @@
       }
     }
     tampH(tT, true); tampH(tB, false);
-    // aéreo: o tamponamento de cima leva sarrafos também nas laterais que ficam à vista (a que encosta em parede ou módulo não leva)
-    if (m.tipo === 'aereo' && tT) {
+    // tamponamento de cima: leva sarrafo também nas laterais, do lado à vista e do lado da parede (a que encosta em outro módulo não leva)
+    if (tT) {
       var yt = H - T / 2;
       [['esq', -1, 'esquerdo'], ['dir', 1, 'direito']].forEach(function (sd) {
-        if (MC.sideCover(m, sd[0], all, walls) !== 'open') return;
+        if (MC.sideCover(m, sd[0], all, walls) === 'full') return;
         var ln = D + sob2 - LG;
         if (ln > 20) { var sq = add('Tamponamento superior (sarrafo lateral ' + sd[2] + ')', 'tampon', LG, ln, LG, T, ln, sd[1] * (W / 2 - LG / 2), yt, (sob2 - LG) / 2); sq.fita = ln; }
       });
