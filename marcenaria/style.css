@@ -163,3 +163,39 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 .vbar .btn[aria-pressed="true"]::after { background: radial-gradient(circle at 31px 50%, #fff 9px, transparent 10px), #1f9a4a; }
 .vbar .btn[aria-pressed="false"]::after { background: radial-gradient(circle at 11px 50%, #fff 9px, transparent 10px), #c23a3a; }
 .vbar .btn.del { background: var(--surface); color: #b3261e; border-color: var(--line); justify-content: flex-start; }
+
+/* ===== compacto e minimalista ===== */
+body { font-size: 14px; line-height: 1.35; padding-bottom: 28px; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
+.top { padding: 8px 0 4px; }
+h1 { font-size: 19px; }
+h2 { margin: 0 0 6px; font-size: 11px; }
+h3 { margin: 10px 0 4px; font-size: 14px; }
+.sub { font-size: 12px; }
+.acctrow { margin: 0 0 6px; gap: 4px 8px; }
+nav { padding: 3px; margin-bottom: 8px; border-radius: 10px; }
+nav button { padding: 7px 11px; font-size: 13px; }
+.card { padding: 10px; margin-bottom: 8px; border-radius: 10px; box-shadow: none; }
+.bar { gap: 6px 8px; margin: 6px 0; }
+.btn { padding: 8px 13px; font-size: 13px; border-radius: 8px; }
+.btn.sm { padding: 5px 10px; font-size: 12px; }
+.chip { padding: 5px 10px; font-size: 12px; }
+.grid { gap: 6px 8px; }
+.f { font-size: 11px; gap: 2px; }
+input[type=text], input[type=number], input[type=email], input[type=tel], select, textarea { font-size: 14px; padding: 6px 8px; border-radius: 7px; }
+#presetBar select, #presetBar .btn { min-height: 36px; }
+input[type=checkbox] { width: 17px; height: 17px; }
+.ck { font-size: 13px; gap: 6px; }
+.help { font-size: 11px; margin: 2px 0 0; }
+details.amb { margin: 4px 0; border-radius: 8px; }
+details.amb > summary { padding: 7px 10px; font-size: 13px; }
+.ambin { padding: 0 10px 8px; }
+details.mdet { padding: 0 0 2px; margin-top: 4px; }
+details.mdet > summary { font-size: 13px; padding: 7px 0; }
+details.mdet[open] > summary { padding-bottom: 4px; }
+.vbar { gap: 3px; margin: 6px 0; }
+.vbar .btn { min-height: 34px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+.vbar .btn[aria-pressed]::after { flex-basis: 36px; height: 20px; border-radius: 10px; }
+.vbar .btn[aria-pressed="true"]::after { background: radial-gradient(circle at 26px 50%, #fff 7.5px, transparent 8.5px), #1f9a4a; }
+.vbar .btn[aria-pressed="false"]::after { background: radial-gradient(circle at 10px 50%, #fff 7.5px, transparent 8.5px), #c23a3a; }
+.stage { height: min(54dvh, 460px); }
+.item { padding: 8px 10px; }
