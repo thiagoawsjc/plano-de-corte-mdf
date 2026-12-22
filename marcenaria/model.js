@@ -72,6 +72,7 @@
     empresa: '', validade: 7, obs: '', cortePdf: true
   };
 
+  MC.folga = function (m) { var g = m && m.folga != null ? +m.folga : 3; return isNaN(g) ? 3 : Math.max(0, Math.min(10, g)); };
   MC.isCanto = function (m) { return m.tipo === 'cantoBalcao' || m.tipo === 'cantoAereo'; };
   MC.isAereo = function (m) { return m.tipo === 'aereo' || m.tipo === 'cantoAereo'; };
   MC.prof = function (m) { return MC.isCanto(m) ? m.W2 : m.D; };   // profundidade total ocupada na parede
@@ -79,7 +80,7 @@
     var p = MC.PRESETS[tipo];
     return {
       id: id, tipo: tipo, nome: p.nome + ' ' + n,
-      W: p.W, W2: p.W2 || 0, gavLarg: 0, lado: 'esq', H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
+      W: p.W, W2: p.W2 || 0, gavLarg: 0, folga: 3, lado: 'esq', H: p.H, D: p.D, portas: p.portas, gavetas: p.gavetas, prateleiras: p.prateleiras,
       x: x, y: p.y,
       acab: 'carvalho',
       construcao: 'laterais-fora',         // ou 'base-fora'
@@ -198,11 +199,11 @@
       add('Prateleira ' + (s + 1) + ' (braço lateral)', 'prateleira', D - T - 20, bL, D - T - 20, T, bL, xl + T + (D - T - 20) / 2, ys, zb + D - 20 + bL / 2);
     }
     // portas: uma em cada braço, nas faces voltadas para o ambiente
-    var dA = W - D - 3, zA = zb + D + T / 2 + 1;
-    add('Porta do braço de fundo', 'frente', dA, Hc - 3, dA, Hc - 3, T, xl + D + (W - D) / 2, yMid, zA, 'porta', -1);
-    var zB0 = zb + D + T + 2, dB = P - D - T - 2 - 3, xB = xl + D + T / 2 + 1;
-    var pb = add('Porta do braço lateral', 'frente', dB, Hc - 3, T, Hc - 3, dB, xB, yMid, zB0 + dB / 2 + 1.5, 'porta', 1);
-    pb.face = 'x'; pb.cw = Math.round(dB); pb.ch = Math.round(Hc - 3); pb.x = sg * xB; pb.hs = sg;
+    var gp = MC.folga(m), dA = W - D - gp, zA = zb + D + T / 2 + 1;
+    add('Porta do braço de fundo', 'frente', dA, Hc - gp, dA, Hc - gp, T, xl + D + (W - D) / 2, yMid, zA, 'porta', -1);
+    var zB0 = zb + D + T + 2, dB = P - D - T - 2 - gp, xB = xl + D + T / 2 + 1;
+    var pb = add('Porta do braço lateral', 'frente', dB, Hc - gp, T, Hc - gp, dB, xB, yMid, zB0 + dB / 2 + gp / 2, 'porta', 1);
+    pb.face = 'x'; pb.cw = Math.round(dB); pb.ch = Math.round(Hc - gp); pb.x = sg * xB; pb.hs = sg;
     // fechamento até o teto
     var fechH = 0, vao = (walls.teto || 0) - (m.y + H);
     if (m.fechTeto === 'auto' && vao > 5) {
@@ -304,19 +305,19 @@
 
     var fz = D / 2 + T / 2 + 1;
     if (m.portas > 0) {
-      var zw = (dz1 - xl) / m.portas;
+      var gp = MC.folga(m), zw = (dz1 - xl) / m.portas;
       for (var i = 0; i < m.portas; i++) {
-        add('Porta ' + (i + 1), 'frente', zw - 3, Hc - 3, zw - 3, Hc - 3, T, xl + (i + 0.5) * zw, hb + Hc / 2, fz, 'porta', (i < m.portas / 2) ? 1 : -1);
+        add('Porta ' + (i + 1), 'frente', zw - gp, Hc - gp, zw - gp, Hc - gp, T, xl + (i + 0.5) * zw, hb + Hc / 2, fz, 'porta', (i < m.portas / 2) ? 1 : -1);
       }
     }
     var drawers = [];
     if (m.gavetas > 0) {
-      var gzw = xr - gz0, gh = Hc / m.gavetas, cx = (gz0 + xr) / 2;
+      var gp2 = MC.folga(m), gzw = xr - gz0, gh = Hc / m.gavetas, cx = (gz0 + xr) / 2;
       var boxW = gzw - 2 * T - 26, bd = D - 60, bz = 20;
       var boxH = Math.max(40, Math.min(120, gh - 50));
       for (var j = 0; j < m.gavetas; j++) {
         var cy = hb + (j + 0.5) * gh, n = j + 1;
-        add('Frente gaveta ' + n, 'frente', gzw - 3, gh - 3, gzw - 3, gh - 3, T, cx, cy, fz, 'gaveta', 1);
+        add('Frente gaveta ' + n, 'frente', gzw - gp2, gh - gp2, gzw - gp2, gh - gp2, T, cx, cy, fz, 'gaveta', 1);
         add('Lateral gaveta ' + n + 'E', 'gaveta', bd, boxH, T, boxH, bd, cx - boxW / 2 + T / 2, cy, bz);
         add('Lateral gaveta ' + n + 'D', 'gaveta', bd, boxH, T, boxH, bd, cx + boxW / 2 - T / 2, cy, bz);
         add('Traseira gaveta ' + n, 'gaveta', boxW - 2 * T, boxH, boxW - 2 * T, boxH, T, cx, cy, bz - bd / 2 + T / 2);
