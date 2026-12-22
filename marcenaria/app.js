@@ -480,11 +480,13 @@
       '<label class="f">Largura do tamponamento em sarrafo (mm)<input type="number" inputmode="numeric" min="20" max="300" data-pd="tampLarg" value="' + (d.tampLarg || 60) + '"></label>' +
       '<label class="f">Sobra do tamponamento para a frente (mm)<input type="number" inputmode="numeric" min="0" max="100" data-pd="tampSobra" value="' + (d.tampSobra || 0) + '"></label>' +
       '<label class="f">Recuo do roda-teto, da frente para trás (mm)<input type="number" inputmode="numeric" min="0" max="200" data-pd="fechRecuo" value="' + (d.fechRecuo || 0) + '"></label>' +
+      '<label class="f">Espaçamento entre portas e frentes (mm)<input type="number" inputmode="numeric" min="0" max="10" data-pd="folga" value="' + (d.folga == null ? 3 : d.folga) + '"></label>' +
+      '<label class="f">Largura das gavetas (mm), 0 = metade<input type="number" inputmode="numeric" min="0" max="3000" data-pd="gavLarg" value="' + (d.gavLarg || 0) + '"></label>' +
       '</div><div class="bar"><button class="btn sec sm" data-act="pad-all">Aplicar a todos os módulos que já existem</button></div></div>';
     box.open = open;
   }
   function padApply(m, d) {
-    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'tampSobra', 'fechRecuo'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
+    ['acab', 'puxPorta', 'puxGaveta', 'construcao', 'fixacao', 'tampEsp', 'tampLarg', 'tampSobra', 'fechRecuo', 'folga', 'gavLarg'].forEach(function (k) { if (d[k] !== undefined && d[k] !== '' && d[k] !== null) m[k] = d[k]; });
   }
   function ambAfter(re) { touchP(); save(); derive(); refresh3D(); renderChips(); tampTxt(); if (re) renderAmb(); }
   function ambSet(t, isChange) {
@@ -705,7 +707,7 @@
     var p = proj(); if (!p) return;
     if ((k = t.getAttribute('data-pd'))) {
       var dd = p.padrao = p.padrao || {}, pv = t.value;
-      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : k === 'tampSobra' ? [0, 100] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
+      if (t.type === 'number') { var nv = parseInt(pv, 10); if (isNaN(nv)) return; var lim = k === 'tampLarg' ? [20, 300] : k === 'tampSobra' ? [0, 100] : k === 'folga' ? [0, 10] : k === 'gavLarg' ? [0, 3000] : [0, 200]; if (!isChange && (nv < lim[0] || nv > lim[1])) return; pv = Math.max(lim[0], Math.min(lim[1], nv)); if (isChange) t.value = pv; }
       dd[k] = pv; if (isChange) { touchP(); save(); } return;
     }
     if ((k = t.getAttribute('data-a'))) { ambSet(t, isChange); return; }
