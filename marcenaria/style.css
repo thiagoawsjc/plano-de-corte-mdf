@@ -148,3 +148,4 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 @media (min-width: 761px) { .vbar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .vbar .btn[aria-pressed="true"] { background: #1f7a3a; color: #fff; border-color: #2fa653; }
 .vbar .btn[aria-pressed="false"] { background: #a82a2a; color: #fff; border-color: #d24444; }
+.vbar .btn.del { background: #5a1f1f; color: #fff; border: 1px solid #a82a2a; }

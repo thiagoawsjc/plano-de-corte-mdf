@@ -259,6 +259,10 @@
     e.preventDefault();
     if (window.confirm('Apagar de verdade o módulo "' + m.nome + '"?')) { var p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== m.id; }); selMod = null; after(true); toast('Módulo apagado'); }
   });
+  $('#btnDelSel').addEventListener('click', function () {
+    var m = curMod(); if (!m) { toast('Selecione um módulo primeiro'); return; }
+    if (window.confirm('Apagar de verdade o módulo "' + m.nome + '"?')) { var p = proj(); p.modulos = p.modulos.filter(function (x) { return x.id !== m.id; }); selMod = null; after(true); toast('Módulo apagado'); }
+  });
   document.addEventListener('toggle', function (e) {
     var d = e.target; if (d && d.classList && d.classList.contains('mdet')) closed[d.getAttribute('data-key')] = !d.open;
   }, true);
