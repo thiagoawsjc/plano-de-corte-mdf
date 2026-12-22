@@ -207,3 +207,7 @@ details.mdet[open] > summary { padding-bottom: 4px; }
 .help { display: none; }
 .help.keep { display: block; }
 .stage .hint { display: none; }
+
+.stage.stage-full { position: fixed; inset: 0; z-index: 1000; height: 100dvh; width: 100vw; border-radius: 0; }
+.stage.stage-full .sbtns { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
+body.noscroll { overflow: hidden; }

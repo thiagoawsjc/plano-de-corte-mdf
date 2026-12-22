@@ -802,3 +802,21 @@
   window.addEventListener('appinstalled',function(){if(b)b.hidden=true;});
   if(b)b.addEventListener('click',function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;b.hidden=true;});});
 })();
+
+;(function(){
+  var st=document.getElementById('stage'), b=document.getElementById('btnStageFull'); if(!st||!b) return;
+  var IN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>', OUT=b.innerHTML, full=false;
+  function nat(){ return document.fullscreenElement||document.webkitFullscreenElement; }
+  function set(on){
+    full=on; st.classList.toggle('stage-full',on); document.body.classList.toggle('noscroll',on);
+    b.innerHTML=on?IN:OUT; b.setAttribute('aria-label',on?'Sair da tela inteira':'Tela inteira do 3D');
+    setTimeout(function(){ try{ window.MC&&MC.View3d&&MC.View3d.resize&&MC.View3d.resize(); }catch(e){} window.dispatchEvent(new Event('resize')); },60);
+  }
+  b.addEventListener('click',function(){
+    if(!full){ set(true); try{ var r=(st.requestFullscreen||st.webkitRequestFullscreen); if(r){ var p=r.call(st); if(p&&p.catch)p.catch(function(){}); } }catch(e){} }
+    else { try{ if(nat()) (document.exitFullscreen||document.webkitExitFullscreen).call(document); }catch(e){} set(false); }
+  });
+  function chg(){ if(full&&!nat()&&st.dataset.nat==='1'){ st.dataset.nat=''; set(false); } else if(nat()) st.dataset.nat='1'; }
+  document.addEventListener('fullscreenchange',chg); document.addEventListener('webkitfullscreenchange',chg);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&full) set(false); });
+})();
