@@ -287,6 +287,7 @@
     floor.scale.set((b.x + 500) * S, 1100 * S, 1);
     floor.position.set((b.x / 2) * S, -0.01, 550 * S);
     grid.position.set((b.x / 2) * S, 0.0, 6);
+    applyXray();
     if (!userCam) fit();
   };
   /* ---------- ambiente: piso, paredes e aberturas ---------- */
@@ -384,6 +385,23 @@
     cam.tx = (b.x / 2) * S; cam.ty = b.y * S * 0.45; cam.tz = 3;
   }
   V.setDims = function (on) { dimsOn = !!on; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
+  var xrayOn = false;
+  function applyXray() {
+    Object.keys(groups).forEach(function (k) {
+      groups[k].traverse(function (o) {
+        if (!o.isMesh || (o.userData && o.userData.outline)) return;
+        if (xrayOn) {
+          if (!o.userData.m0) o.userData.m0 = o.material;
+          if (!o.userData.mx) {
+            var mk = function (m) { var c = m.clone(); c.transparent = true; c.opacity = 0.2; c.depthWrite = false; c.side = THREE.DoubleSide; return c; };
+            o.userData.mx = Array.isArray(o.userData.m0) ? o.userData.m0.map(mk) : mk(o.userData.m0);
+          }
+          o.material = o.userData.mx;
+        } else if (o.userData.m0) o.material = o.userData.m0;
+      });
+    });
+  }
+  V.setXray = function (on) { xrayOn = !!on; applyXray(); };
   V.setDoors = function (mode) { doorsMode = mode; if (ok && mods.length) V.update(mods, infos, selId, paredeDir); };
   V.setPan = function (on) { panMode = !!on; };
   V.setMove = function (on) { moveOn = !!on; };

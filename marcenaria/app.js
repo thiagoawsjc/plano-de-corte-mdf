@@ -737,7 +737,9 @@
   var DOORS = [['closed', 'Portas: fechadas'], ['open', 'Portas: abertas'], ['hidden', 'Portas e frentes: ocultas']], doorsI = 0;
   $('#btnAmb').addEventListener('click', function () { var d = $('#ambBox'); if (!d) return; $('#cfgBox').hidden = false; d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('#btnDoors').addEventListener('click', function () {
-    doorsI = (doorsI + 1) % DOORS.length; this.textContent = DOORS[doorsI][1]; V.setDoors(DOORS[doorsI][0]);
+    doorsI = (doorsI + 1) % DOORS.length; this.title = DOORS[doorsI][1]; this.setAttribute('aria-label', DOORS[doorsI][1]);
+    var P = ['<rect x="6" y="3" width="12" height="18" rx="1.5"/><circle cx="15" cy="12" r="1"/>', '<path d="M6 3h8l4 3v15H6z"/><path d="M14 3v18" /><path d="M14 8l3-1.5" opacity=".0"/>', '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" opacity=".0"/><rect x="6" y="3" width="12" height="18" rx="1.5" stroke-dasharray="3 3"/>'];
+    this.firstElementChild.innerHTML = P[doorsI]; V.setDoors(DOORS[doorsI][0]);
   });
   $('#btnPan').addEventListener('click', function () {
     var on = this.getAttribute('aria-pressed') !== 'true';
@@ -828,3 +830,5 @@
 })();
 
 ;(function(){ var b=document.getElementById('btnAcct'), a=document.getElementById('acct'); if(b&&a) b.addEventListener('click',function(){ a.classList.toggle('show'); }); })();
+
+;(function(){ var b=document.getElementById('btnXray'); if(!b) return; b.addEventListener('click',function(){ var on=this.getAttribute('aria-pressed')!=='true'; this.setAttribute('aria-pressed',on?'true':'false'); MC.view.setXray(on); }); })();
