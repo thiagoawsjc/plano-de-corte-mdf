@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Marcenaria 3D</title>
 <meta name="theme-color" content="#5a3a22">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,7 +20,7 @@
       <h1>Marcenaria 3D</h1>
       <p class="sub" id="ctx">Nenhum cliente selecionado</p>
     </div>
-    <a class="lnk" href="../">Plano de corte simples</a>
+    <span class="hdr-r"><button class="btn sec sm" id="btnFull" type="button">Tela cheia</button><a class="lnk" href="../">Plano de corte simples</a></span>
   </header>
   <div class="acctrow" id="acct"><p class="sub" id="acctTxt">Verificando sua conta…</p><button class="btn sm" id="loginBtn" type="button" hidden>Entrar com Google</button><button class="btn sec sm" id="logoutBtn" type="button" hidden>Sair</button></div>
 

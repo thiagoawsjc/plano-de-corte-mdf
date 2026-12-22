@@ -137,3 +137,8 @@ details.mdet > summary { cursor: pointer; font: 700 15px var(--font); padding: 8
 .tqbox .tq.on { background: #8a5a2b; border: 2px solid #5a3a18; }
 .tqbox .tq-topo { grid-column: 2; grid-row: 1; } .tqbox .tq-esq { grid-column: 1; grid-row: 2; } .tqbox .tq-dir { grid-column: 3; grid-row: 2; } .tqbox .tq-base { grid-column: 2; grid-row: 3; }
 .tqbox .tqmid { grid-column: 2; grid-row: 2; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #ece3d3; color: #6b5a44; font: 600 13px var(--font, sans-serif); }
+
+.hdr-r { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stage { height: min(62vh, 520px); height: min(62dvh, 520px); }
+@media (max-width: 760px) and (orientation: landscape) { .stage { height: calc(100dvh - 90px); } }
+@media (display-mode: fullscreen), (display-mode: standalone) { #btnFull { display: none; } .top { padding-top: 8px; } }

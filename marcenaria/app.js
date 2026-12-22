@@ -770,3 +770,23 @@
   go(proj() ? 'modulos' : 'clientes');
   MC.cloud.init({ get: function () { return S; }, merge: merge });
 })();
+
+;(function(){
+  var b=document.getElementById('btnFull'); if(!b) return;
+  var el=document.documentElement, can=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!can){ b.textContent='Instalar na tela'; }
+  function on(){ return document.fullscreenElement||document.webkitFullscreenElement; }
+  b.addEventListener('click',function(){
+    if(!can){ alert('No iPhone: toque em Compartilhar e depois em "Adicionar à Tela de Início". Aí o app abre em tela cheia.'); return; }
+    try{
+      if(on()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+      else{
+        var r=(el.requestFullscreen||el.webkitRequestFullscreen).call(el);
+        if(r&&r.catch) r.catch(function(){});
+        try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('any').catch(function(){}); }catch(e){}
+      }
+    }catch(e){}
+  });
+  function upd(){ if(can) b.textContent=on()?'Sair da tela cheia':'Tela cheia'; }
+  document.addEventListener('fullscreenchange',upd); document.addEventListener('webkitfullscreenchange',upd);
+})();
