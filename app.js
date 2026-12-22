@@ -994,3 +994,15 @@ initCaps();
   apply();
 })();
 })();
+
+/* ---------- tela inteira (some onde o navegador não permite, como no iPhone) ---------- */
+(function(){
+  var b=document.getElementById('fsBtn'),d=document,r=d.documentElement;
+  var req=r.requestFullscreen||r.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;
+  if(!b||!req||!ex||!(d.fullscreenEnabled||d.webkitFullscreenEnabled))return;
+  function on(){return !!(d.fullscreenElement||d.webkitFullscreenElement)}
+  function lab(){b.textContent=on()?'✕ Sair da tela inteira':'⛶ Tela inteira'}
+  b.hidden=false;lab();
+  b.onclick=function(){var p=on()?ex.call(d):req.call(r);if(p&&p.catch)p.catch(function(){})};
+  d.addEventListener('fullscreenchange',lab);d.addEventListener('webkitfullscreenchange',lab);
+})();

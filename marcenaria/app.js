@@ -506,7 +506,7 @@
 
   /* ---------- tela Plano de corte ---------- */
   function sheetSvg(sh, SW, SH) {
-    return '<svg viewBox="0 0 ' + SW + ' ' + SH + '" role="img">' + sh.items.map(function (it) {
+    return '<svg viewBox="0 0 ' + SW + ' ' + SH + '" role="img"><rect class="chapa" width="' + SW + '" height="' + SH + '"/>' + sh.items.map(function (it) {
       var big = it.w > 330 && it.h > 150, fs = Math.min(64, it.h * 0.3), nm = it.name.split(' · ').slice(1).join(' · ') || it.name;
       var mc = Math.max(4, Math.floor(it.w / (fs * 0.56))); if (nm.length > mc) nm = nm.slice(0, mc - 1) + '…';
       return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="' + hslCss(it.mi || 0) + '" stroke="#2b1d14" stroke-width="5"/>' +
@@ -769,4 +769,16 @@
   if (S.sel.p && !proj()) S.sel.p = null;
   go(proj() ? 'modulos' : 'clientes');
   MC.cloud.init({ get: function () { return S; }, merge: merge });
+})();
+
+/* ---------- tela inteira (some onde o navegador não permite, como no iPhone) ---------- */
+(function(){
+  var b=document.getElementById('fsBtn'),d=document,r=d.documentElement;
+  var req=r.requestFullscreen||r.webkitRequestFullscreen,ex=d.exitFullscreen||d.webkitExitFullscreen;
+  if(!b||!req||!ex||!(d.fullscreenEnabled||d.webkitFullscreenEnabled))return;
+  function on(){return !!(d.fullscreenElement||d.webkitFullscreenElement)}
+  function lab(){b.textContent=on()?'✕ Sair da tela inteira':'⛶ Tela inteira'}
+  b.hidden=false;lab();
+  b.onclick=function(){var p=on()?ex.call(d):req.call(r);if(p&&p.catch)p.catch(function(){})};
+  d.addEventListener('fullscreenchange',lab);d.addEventListener('webkitfullscreenchange',lab);
 })();
